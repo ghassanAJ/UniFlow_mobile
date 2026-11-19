@@ -7,9 +7,9 @@ part 'auth_response_model.g.dart';
 @freezed
 abstract class AuthResponseModel with _$AuthResponseModel {
   const factory AuthResponseModel({
-    required String token,
-    @JsonKey(name: 'token_type') required String tokenType,
-    required UserDataModel user,
+     String? token,
+    @JsonKey(name: 'token_type')  String? tokenType,
+     UserDataModel? user,
   }) = _AuthResponseModel;
 
   factory AuthResponseModel.fromJson(Map<String, dynamic> json) =>

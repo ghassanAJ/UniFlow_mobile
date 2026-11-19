@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:uniflow/core/app/manager/app_cubit.dart';
 import 'package:uniflow/core/router/app_routes.dart';
 import 'package:uniflow/feature/Auth/presentation/screens/create_account_screen.dart';
 import 'package:uniflow/feature/Auth/presentation/screens/sign_up_page.dart';
@@ -9,12 +11,38 @@ import 'package:uniflow/feature/courses/presentation/screens/courses_screen.dart
 import 'package:uniflow/feature/courses/presentation/screens/quiz_screen.dart';
 import 'package:uniflow/feature/home/presentation/screen/main_screen.dart';
 import 'package:uniflow/feature/profile/presentation/screen/profile_page.dart';
+import 'package:uniflow/feature/splash/presentation/screens/splash_screen.dart';
 import 'package:uniflow/feature/teacher/presentation/screens/teacher_details.dart';
 import 'package:uniflow/feature/teacher/presentation/screens/teachers_screen.dart';
 
-final GoRouter appRouter = GoRouter(
-  initialLocation: AppRoutes.login,
+GoRouter buildRouter(AppCubit appCubit) => GoRouter(
+  initialLocation: AppRoutes.splash,
+  // عند أي تغيير في AppCubit (تحميل/حفظ/تسجيل خروج) يعيد الراوتر تقييم التوجيه
+  refreshListenable: appCubit.stream.toListenable(),
+  redirect: (context, state) {
+    final app = context.read<AppCubit>();
+    final onSplash = state.matchedLocation == AppRoutes.splash;
+    // لم تكتمل قراءة التخزين بعد: نبقى على شاشة التحميل (تجنّباً لوميض صفحة الدخول)
+    if (!app.state.isInitialized) return onSplash ? null : AppRoutes.splash;
+    // اكتمل التحميل: من شاشة التحميل نوجّه حسب وجود جلسة محفوظة
+    if (onSplash) {
+      return app.state.isLoggedIn ? AppRoutes.home : AppRoutes.login;
+    }
+    final onAuthScreen =
+        state.matchedLocation == AppRoutes.login ||
+        state.matchedLocation == AppRoutes.createAccount;
+    // مستخدم مسجّل دخوله يفتح شاشة الدخول/إنشاء الحساب ← نرسله للرئيسية.
+    // ملاحظة: وضع الضيف (بدون توكن) مسموح له بتصفّح بقية الصفحات،
+    // لذلك لا نعيد توجيه غير المسجّلين قسراً إلى شاشة الدخول.
+    if (app.state.isLoggedIn && onAuthScreen) return AppRoutes.home;
+    return null;
+  },
   routes: [
+    GoRoute(
+      path: AppRoutes.splash,
+      name: 'splash',
+      builder: (context, state) => const SplashScreen(),
+    ),
     GoRoute(
       path: AppRoutes.home,
       name: 'home',
@@ -69,3 +97,14 @@ final GoRouter appRouter = GoRouter(
   errorBuilder: (context, state) =>
       Scaffold(body: Center(child: Text('Route not found: ${state.uri}'))),
 );
+
+extension on Stream {
+  Listenable toListenable() => _StreamListenable(this);
+}
+
+/// يحوّل stream الـ Cubit إلى Listenable حتى يعرف go_router متى يعيد فحص redirect.
+class _StreamListenable extends ChangeNotifier {
+  _StreamListenable(Stream stream) {
+    stream.asBroadcastStream().listen((_) => notifyListeners());
+  }
+}

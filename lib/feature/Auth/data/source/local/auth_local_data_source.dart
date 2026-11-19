@@ -5,4 +5,5 @@ abstract class AuthLocalDataSource {
   Future<String?> getDataUser();
   Future<void> saveUserInCach(UserDataModel user);
   Future<UserDataModel?> getUserInCach();
+  Future<void> clearUserData();
 }

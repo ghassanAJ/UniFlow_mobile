@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AuthResponseModel {
 
- String get token;@JsonKey(name: 'token_type') String get tokenType; UserDataModel get user;
+ String? get token;@JsonKey(name: 'token_type') String? get tokenType; UserDataModel? get user;
 /// Create a copy of AuthResponseModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -48,11 +48,11 @@ abstract mixin class $AuthResponseModelCopyWith<$Res>  {
   factory $AuthResponseModelCopyWith(AuthResponseModel value, $Res Function(AuthResponseModel) _then) = _$AuthResponseModelCopyWithImpl;
 @useResult
 $Res call({
- String token,@JsonKey(name: 'token_type') String tokenType, UserDataModel user
+ String? token,@JsonKey(name: 'token_type') String? tokenType, UserDataModel? user
 });
 
 
-$UserDataModelCopyWith<$Res> get user;
+$UserDataModelCopyWith<$Res>? get user;
 
 }
 /// @nodoc
@@ -65,21 +65,24 @@ class _$AuthResponseModelCopyWithImpl<$Res>
 
 /// Create a copy of AuthResponseModel
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? token = null,Object? tokenType = null,Object? user = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? token = freezed,Object? tokenType = freezed,Object? user = freezed,}) {
   return _then(_self.copyWith(
-token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
-as String,tokenType: null == tokenType ? _self.tokenType : tokenType // ignore: cast_nullable_to_non_nullable
-as String,user: null == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
-as UserDataModel,
+token: freezed == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as String?,tokenType: freezed == tokenType ? _self.tokenType : tokenType // ignore: cast_nullable_to_non_nullable
+as String?,user: freezed == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
+as UserDataModel?,
   ));
 }
 /// Create a copy of AuthResponseModel
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
-$UserDataModelCopyWith<$Res> get user {
-  
-  return $UserDataModelCopyWith<$Res>(_self.user, (value) {
+$UserDataModelCopyWith<$Res>? get user {
+    if (_self.user == null) {
+    return null;
+  }
+
+  return $UserDataModelCopyWith<$Res>(_self.user!, (value) {
     return _then(_self.copyWith(user: value));
   });
 }
@@ -164,7 +167,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String token, @JsonKey(name: 'token_type')  String tokenType,  UserDataModel user)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? token, @JsonKey(name: 'token_type')  String? tokenType,  UserDataModel? user)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AuthResponseModel() when $default != null:
 return $default(_that.token,_that.tokenType,_that.user);case _:
@@ -185,7 +188,7 @@ return $default(_that.token,_that.tokenType,_that.user);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String token, @JsonKey(name: 'token_type')  String tokenType,  UserDataModel user)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? token, @JsonKey(name: 'token_type')  String? tokenType,  UserDataModel? user)  $default,) {final _that = this;
 switch (_that) {
 case _AuthResponseModel():
 return $default(_that.token,_that.tokenType,_that.user);case _:
@@ -205,7 +208,7 @@ return $default(_that.token,_that.tokenType,_that.user);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String token, @JsonKey(name: 'token_type')  String tokenType,  UserDataModel user)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? token, @JsonKey(name: 'token_type')  String? tokenType,  UserDataModel? user)?  $default,) {final _that = this;
 switch (_that) {
 case _AuthResponseModel() when $default != null:
 return $default(_that.token,_that.tokenType,_that.user);case _:
@@ -220,12 +223,12 @@ return $default(_that.token,_that.tokenType,_that.user);case _:
 @JsonSerializable()
 
 class _AuthResponseModel implements AuthResponseModel {
-  const _AuthResponseModel({required this.token, @JsonKey(name: 'token_type') required this.tokenType, required this.user});
+  const _AuthResponseModel({this.token, @JsonKey(name: 'token_type') this.tokenType, this.user});
   factory _AuthResponseModel.fromJson(Map<String, dynamic> json) => _$AuthResponseModelFromJson(json);
 
-@override final  String token;
-@override@JsonKey(name: 'token_type') final  String tokenType;
-@override final  UserDataModel user;
+@override final  String? token;
+@override@JsonKey(name: 'token_type') final  String? tokenType;
+@override final  UserDataModel? user;
 
 /// Create a copy of AuthResponseModel
 /// with the given fields replaced by the non-null parameter values.
@@ -260,11 +263,11 @@ abstract mixin class _$AuthResponseModelCopyWith<$Res> implements $AuthResponseM
   factory _$AuthResponseModelCopyWith(_AuthResponseModel value, $Res Function(_AuthResponseModel) _then) = __$AuthResponseModelCopyWithImpl;
 @override @useResult
 $Res call({
- String token,@JsonKey(name: 'token_type') String tokenType, UserDataModel user
+ String? token,@JsonKey(name: 'token_type') String? tokenType, UserDataModel? user
 });
 
 
-@override $UserDataModelCopyWith<$Res> get user;
+@override $UserDataModelCopyWith<$Res>? get user;
 
 }
 /// @nodoc
@@ -277,12 +280,12 @@ class __$AuthResponseModelCopyWithImpl<$Res>
 
 /// Create a copy of AuthResponseModel
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? token = null,Object? tokenType = null,Object? user = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? token = freezed,Object? tokenType = freezed,Object? user = freezed,}) {
   return _then(_AuthResponseModel(
-token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
-as String,tokenType: null == tokenType ? _self.tokenType : tokenType // ignore: cast_nullable_to_non_nullable
-as String,user: null == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
-as UserDataModel,
+token: freezed == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as String?,tokenType: freezed == tokenType ? _self.tokenType : tokenType // ignore: cast_nullable_to_non_nullable
+as String?,user: freezed == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
+as UserDataModel?,
   ));
 }
 
@@ -290,9 +293,12 @@ as UserDataModel,
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
-$UserDataModelCopyWith<$Res> get user {
-  
-  return $UserDataModelCopyWith<$Res>(_self.user, (value) {
+$UserDataModelCopyWith<$Res>? get user {
+    if (_self.user == null) {
+    return null;
+  }
+
+  return $UserDataModelCopyWith<$Res>(_self.user!, (value) {
     return _then(_self.copyWith(user: value));
   });
 }

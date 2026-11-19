@@ -14,24 +14,24 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   AuthRemoteDataSourceImpl({required this.api});
 
-  Future<Either<Failure, ApiResponse>> login() async {
+  Future<Either<Failure, ApiResponse>> login({required String universityId,required String password}) async {
     try {
       var response = await api.post(
         ApiRequest(
           url: BaseUrl.login,
-          body: {"university_id": "2022105", "password": "@ghassan123"},
+          body: {"university_id": universityId, "password": password},
         ),
       );
       if (response.statusCode == 200 && response.body != null) {
         var dataUser = AuthResponseModel.fromJson(response.body);
-        print(dataUser.toString());
+        // print(dataUser.toString());
         return right(ApiResponse(statusCode: 200, body: dataUser));
       } else {
-        print('Failed to loginFailed to login');
+        // print('Failed to loginFailed to login');
         return left(Failure(message: "Failed to login"));
       }
     } catch (e) {
-      print(e.toString());
+      // print(e.toString());
       return Left(Failure.handleError(e));
     }
   }

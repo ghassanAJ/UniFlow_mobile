@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:uniflow/core/widget/app_bottom_nav.dart';
 import 'package:uniflow/core/widget/app_shell.dart';
+import 'package:uniflow/feature/chat/presentation/screens/chat_screen.dart';
 import 'package:uniflow/feature/courses/presentation/screens/courses_screen.dart';
 import 'package:uniflow/feature/enrolls/presentation/screens/enrolls_screen.dart';
 import 'package:uniflow/feature/home/presentation/screen/home_screen.dart';
@@ -34,6 +35,14 @@ class MainScreen extends StatelessWidget {
             label: 'nav.courses'.tr(),
           ),
           builder: (_) => const CoursesScreen(),
+        ),
+        ShellTab(
+          item: BottomNavItem(
+            icon: Icons.chat_bubble_outline_rounded,
+            activeIcon: Icons.chat_bubble_rounded,
+            label: 'nav.chat'.tr(),
+          ),
+          builder: (_) => const ChatScreen(),
         ),
         ShellTab(
           item: BottomNavItem(

@@ -61,22 +61,18 @@ class AppDio {
 
   //?----------------------------------------------------------------------------------------
   void _addLoggerToDIo() {
-    // _dio.interceptors.add(
-    //   PrettyDioLogger(
-    //     requestHeader: true,
-    //     requestBody: true,
-    //     responseBody: true,
-    //     responseHeader: false,
-    //     error: true,
-    //     compact: true,
-    //     maxWidth: 90,
-    //     enabled: kDebugMode,
-    //     filter: (options, args) {
-    //       if (options.path.contains('/posts')) return false;
-    //       return !args.isResponse || !args.hasUint8ListData;
-    //     },
-    //   ),
-    // );
+    if (!kDebugMode) return;
+    _dio.interceptors.add(
+      LogInterceptor(
+        request: true,
+        requestHeader: true,
+        requestBody: true,
+        responseHeader: false,
+        responseBody: true,
+        error: true,
+        logPrint: (object) => log('$object', name: 'FastAPI'),
+      ),
+    );
   }
 
   //?----------------------------------------------------------------------------------------

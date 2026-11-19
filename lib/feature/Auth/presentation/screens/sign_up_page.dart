@@ -1,11 +1,15 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:uniflow/core/app/manager/app_cubit.dart';
 import 'package:uniflow/core/color/app_colors.dart';
 import 'package:uniflow/core/network/api_general.dart';
 import 'package:uniflow/core/router/app_routes.dart';
 import 'package:uniflow/feature/Auth/data/source/remote/auth_remote_data_source_impl.dart';
 import 'package:uniflow/feature/Auth/data/source/remote/auth_remote_data_sourse.dart';
+import 'package:uniflow/feature/Auth/presentation/manager/cubit/auth_cubit.dart';
+import 'package:uniflow/feature/Auth/presentation/manager/state/auth_state.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
@@ -45,7 +49,11 @@ class _SignInScreenState extends State<SignInScreen> {
   Future<void> _onLogin() async {
     if (!_formKey.currentState!.validate()) return;
     // setState(() => _isLoading = true);
-    await AuthRemoteDataSourceImpl(api: API(dio: Dio())).login();
+    // BlocProvider.of<AuthCubit>(
+    //   context,
+    // ).loginUser(universityId: '2022105', password: _passwordController.text);
+    print(_passwordController.text);
+
     //   await Future.delayed(const Duration(seconds: 1)); // TODO: استدعاء الـ API
     //   if (!mounted) return;
     //   setState(() => _isLoading = false);
@@ -56,102 +64,165 @@ class _SignInScreenState extends State<SignInScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFFFE6DC), Color(0xFFFFF8F5), Colors.white],
-            stops: [0, .3, .6],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                children: [
-                  const AuthLogo(
-                    appName: 'Study',
-                    badgeLabel: 'SMART COURSE SUITE',
+    return BlocProvider(
+      create: (context) => AuthCubit(AuthRemoteDataSourceImpl(api: API(dio: Dio()))),
+      child: Builder(
+        builder: (_) {
+          return Scaffold(
+            body: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFFFFE6DC), Color(0xFFFFF8F5), Colors.white],
+                  stops: [0, .3, .6],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+              ),
+              child: SafeArea(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      children: [
+                        const AuthLogo(
+                          appName: 'Study',
+                          badgeLabel: 'SMART COURSE SUITE',
+                        ),
+                        const SizedBox(height: 20),
+                        const AuthHeading(
+                          title: 'Welcome Back!',
+                          subtitle:
+                              'Please enter your email and password\nto access your courses.',
+                        ),
+                        const SizedBox(height: 22),
+                        AuthFormCard(
+                          children: [
+                            AuthTextField(
+                              label: 'Email',
+                              labelIcon: Icons.mail_outline,
+                              hint: 'name@example.com',
+                              controller: _emailController,
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                              validator: _validateEmail,
+                            ),
+                            const SizedBox(height: 14),
+                            PasswordTextField(
+                              controller: _passwordController,
+                              validator: _validatePassword,
+                              textInputAction: TextInputAction.done,
+                              onSubmitted: (_) => _onLogin(),
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                LabeledCheckbox(
+                                  label: 'Remember device',
+                                  value: _rememberDevice,
+                                  onChanged: (v) =>
+                                      setState(() => _rememberDevice = v),
+                                ),
+                                AuthTextLink(
+                                  label: 'Forgot Password?',
+                                  onTap: () {},
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+                        BlocConsumer<AuthCubit, AuthState>(
+                          builder: (context, state) {
+                            return GradientButton(
+                              label: 'Log In',
+                              icon: Icons.arrow_forward,
+                              isLoading: state.isLoadingAuth ?? false,
+                              onPressed: () {
+                                _onLogin();
+                                BlocProvider.of<AuthCubit>(context).loginUser(
+                                  universityId: '2022105',
+                                  password: _passwordController.text,
+                                );
+                              },
+                            );
+                          },
+                          listenWhen: (prev, curr) =>
+                              prev.error != curr.error ||
+                              prev.dataUser.token != curr.dataUser.token ||
+                              prev.isLoadingAuth != curr.isLoadingAuth,
+
+                          listener: (BuildContext context, AuthState state) {
+                            if (state.error != null) {
+                              ScaffoldMessenger.of(context)
+                                ..hideCurrentSnackBar()
+                                ..showSnackBar(
+                                  SnackBar(
+                                    backgroundColor: Colors.redAccent,
+                                    content: Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.error_outline,
+                                          color: Colors.white,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            state.error!,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              // تنظيف الخطأ حتى لا تظهر الرسالة مرتين عند أي emit جديد
+                              context.read<AuthCubit>().clearError();
+                            } else if (state.dataUser.token != null) {
+                              context.read<AppCubit>().saveUser(
+                                user: state
+                                    .dataUser
+                                    .user!, // عدّلي الاسم حسب AuthResponseModel
+                                token: state.dataUser.token!,
+                              );
+                              _goHome();
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        SecondaryButton(
+                          label: 'Continue as a Guest',
+                          icon: Icons.explore_outlined,
+                          onPressed: _goHome,
+                        ),
+                        const SizedBox(height: 22),
+                        const LabeledDivider(label: 'OR CONTINUE WITH'),
+                        const SizedBox(height: 18),
+                        // SocialButtonsRow(onApple: () {}, onGoogle: () {}),
+                        // const InfoBanner(
+                        //   tag: 'SYRIAN CURRICULUM',
+                        //   year: '2024',
+                        //   message: 'Interactive lessons & certified video tracks',
+                        // ),
+                        const SizedBox(height: 22),
+                        AuthFooter(
+                          question: "Don't have an account?",
+                          actionLabel: 'Sign Up',
+                          onActionTap: () {
+                            context.go(AppRoutes.createAccount);
+                          },
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 20),
-                  const AuthHeading(
-                    title: 'Welcome Back!',
-                    subtitle:
-                        'Please enter your email and password\nto access your courses.',
-                  ),
-                  const SizedBox(height: 22),
-                  AuthFormCard(
-                    children: [
-                      AuthTextField(
-                        label: 'Email',
-                        labelIcon: Icons.mail_outline,
-                        hint: 'name@example.com',
-                        controller: _emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.next,
-                        validator: _validateEmail,
-                      ),
-                      const SizedBox(height: 14),
-                      PasswordTextField(
-                        controller: _passwordController,
-                        validator: _validatePassword,
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: (_) => _onLogin(),
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          LabeledCheckbox(
-                            label: 'Remember device',
-                            value: _rememberDevice,
-                            onChanged: (v) =>
-                                setState(() => _rememberDevice = v),
-                          ),
-                          AuthTextLink(label: 'Forgot Password?', onTap: () {}),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  GradientButton(
-                    label: 'Log In',
-                    icon: Icons.arrow_forward,
-                    isLoading: _isLoading,
-                    onPressed: _onLogin,
-                  ),
-                  const SizedBox(height: 12),
-                  SecondaryButton(
-                    label: 'Continue as a Guest',
-                    icon: Icons.explore_outlined,
-                    onPressed: _goHome,
-                  ),
-                  const SizedBox(height: 22),
-                  const LabeledDivider(label: 'OR CONTINUE WITH'),
-                  const SizedBox(height: 18),
-                  // SocialButtonsRow(onApple: () {}, onGoogle: () {}),
-                  // const InfoBanner(
-                  //   tag: 'SYRIAN CURRICULUM',
-                  //   year: '2024',
-                  //   message: 'Interactive lessons & certified video tracks',
-                  // ),
-                  const SizedBox(height: 22),
-                  AuthFooter(
-                    question: "Don't have an account?",
-                    actionLabel: 'Sign Up',
-                    onActionTap: () {
-                      context.go(AppRoutes.createAccount);
-                    },
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
