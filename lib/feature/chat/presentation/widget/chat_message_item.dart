@@ -7,6 +7,7 @@ import '../cubit/chat_cubit.dart';
 import '../cubit/chat_state.dart';
 import 'assistant_bubble.dart';
 import 'quick_check_card.dart';
+import 'quiz_message_card.dart';
 import 'user_bubble.dart';
 
 /// عنصر واحد بالقائمة. بيراقب رسالته هي فقط (BlocSelector) →
@@ -30,6 +31,10 @@ class ChatMessageItem extends StatelessWidget {
               onSourceTap: onSourceTap,
             ),
             QuickCheckMessage m => QuickCheckCard(message: m),
+            QuizMessage m => QuizMessageCard(
+              message: m,
+              onSourceTap: onSourceTap,
+            ),
             null => const SizedBox.shrink(),
           };
         },

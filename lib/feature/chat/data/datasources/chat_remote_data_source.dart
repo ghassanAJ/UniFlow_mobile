@@ -15,13 +15,16 @@ class ChatRemoteDataSource {
     String? chatUrl,
     this.timeout = const Duration(seconds: 60),
   }) : _dio = dio,
-       chatUrl = chatUrl ?? BaseUrl.chat {
+       _chatUrlOverride = chatUrl {
     _ensureFastApiLogger();
   }
 
   final Dio _dio;
-  final String chatUrl;
+  final String? _chatUrlOverride;
   final Duration timeout;
+
+  /// يُقرأ من BaseUrl وقت الطلب حتى تغيير host/port يشتغل فورًا
+  String get chatUrl => _chatUrlOverride ?? BaseUrl.chat;
 
   void _ensureFastApiLogger() {
     if (!kDebugMode) return;
@@ -64,7 +67,7 @@ class ChatRemoteDataSource {
         data: request.toJson(),
         options: Options(
           responseType: ResponseType.json,
-          connectTimeout: const Duration(seconds: 0),
+          connectTimeout: const Duration(seconds: 20),
           receiveTimeout: const Duration(seconds: 120),
           sendTimeout: timeout,
           headers: {

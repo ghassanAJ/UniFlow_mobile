@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:go_router/go_router.dart';
 import 'package:uniflow/core/design/design_system.dart';
+import 'package:uniflow/core/router/app_routes.dart';
 import 'package:uniflow/feature/courses/presentation/widget/course_about_tab.dart';
 import 'package:uniflow/feature/courses/presentation/widget/course_details_header.dart';
 import 'package:uniflow/feature/courses/presentation/widget/course_details_tabs.dart';
@@ -251,7 +253,7 @@ class _ChapterList extends StatelessWidget {
                 variant: DsCardVariant.outlined,
                 borderColor: colors.border,
                 padding: EdgeInsets.all(AppSpacing.md.r),
-                onTap: () {},
+                onTap: () => context.push(AppRoutes.chapterDetails),
                 child: Row(
                   children: [
                     Container(

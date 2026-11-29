@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:uniflow/core/color/app_colors.dart';
 
 import '../../data/datasources/chat_remote_data_source.dart';
+import '../../data/datasources/quiz_remote_data_source.dart';
 import '../../data/models/chat_source.dart';
 import '../../data/models/quick_action.dart';
 import '../../data/repositories/chat_repository.dart';
@@ -65,18 +66,20 @@ class ChatScreen extends StatelessWidget {
     if (existing != null) return body;
 
     return RepositoryProvider<ChatRepository>(
-      create: (_) => ChatRepositoryImpl(
-        ChatRemoteDataSource(
-          dio: dio ??
-              Dio(
-                BaseOptions(
-                  connectTimeout: const Duration(seconds: 20),
-                  sendTimeout: const Duration(seconds: 60),
-                  receiveTimeout: const Duration(seconds: 120),
-                ),
+      create: (_) {
+        final client = dio ??
+            Dio(
+              BaseOptions(
+                connectTimeout: const Duration(seconds: 20),
+                sendTimeout: const Duration(seconds: 60),
+                receiveTimeout: const Duration(seconds: 120),
               ),
-        ),
-      ),
+            );
+        return ChatRepositoryImpl(
+          ChatRemoteDataSource(dio: client),
+          QuizRemoteDataSource(dio: client),
+        );
+      },
       child: body,
     );
   }

@@ -1,13 +1,24 @@
 /// الأيقونات المتاحة للأزرار السريعة (الـ UI بيحوّلها لـ IconData).
 enum QuickActionIcon { sparkle, document, quiz, homework }
 
-/// زر سريع فوق الشات: بيرسل الـ [prompt] مباشرة.
+/// زر سريع فوق الشات.
+///
+/// إذا [usesQuizApi] = true → `POST /api/quiz` (كويز MCQ منظم).
+/// وإلا → `POST /api/chat` بنص الـ [prompt].
 class QuickAction {
-  const QuickAction(this.label, this.prompt, this.icon);
+  const QuickAction(
+    this.label,
+    this.prompt,
+    this.icon, {
+    this.usesQuizApi = false,
+    this.numQuestions = 5,
+  });
 
   final String label;
   final String prompt;
   final QuickActionIcon icon;
+  final bool usesQuizApi;
+  final int numQuestions;
 }
 
 const defaultQuickActions = <QuickAction>[
@@ -23,10 +34,10 @@ const defaultQuickActions = <QuickAction>[
   ),
   QuickAction(
     'Practice Exam',
-    'Create a 5-question multiple-choice quiz from my enrolled lectures only. '
-        'For each question give 4 options (A-D), mark the correct answer, '
-        'and add a short explanation from the lecture.',
+    'Practice Exam',
     QuickActionIcon.quiz,
+    usesQuizApi: true,
+    numQuestions: 5,
   ),
   QuickAction(
     'Homework Review',

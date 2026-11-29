@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:go_router/go_router.dart';
 import 'package:uniflow/core/color/app_colors.dart';
+import 'package:uniflow/core/router/app_routes.dart';
 import 'package:uniflow/feature/courses/data/models/chapter_models.dart';
+import 'package:uniflow/feature/courses/presentation/screens/quiz_screen_args.dart';
 import 'package:uniflow/feature/courses/presentation/widget/chapter/chapter_app_bar.dart';
 import 'package:uniflow/feature/courses/presentation/widget/chapter/chapter_hero_card.dart';
 import 'package:uniflow/feature/courses/presentation/widget/chapter/chapter_quiz_card.dart';
@@ -100,7 +103,17 @@ class ChapterOverviewScreen extends StatelessWidget {
                     SizedBox(height: 12.h),
                     const ChapterHeroCard(info: _info),
                     SizedBox(height: 16.h),
-                    ChapterQuizCard(quiz: _quiz, onStart: () {}),
+                    ChapterQuizCard(
+                      quiz: _quiz,
+                      onStart: () => context.push(
+                        AppRoutes.quiz,
+                        extra: const QuizScreenArgs(
+                          studentId: 's1',
+                          topic: 'Chapter 1',
+                          numQuestions: 5,
+                        ),
+                      ),
+                    ),
                     SizedBox(height: 18.h),
                     GlassTabSwitcher(
                       items: [

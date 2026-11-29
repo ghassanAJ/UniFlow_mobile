@@ -11,11 +11,13 @@ class QuizRemoteDataSource {
     String? quizUrl,
     this.timeout = const Duration(seconds: 120),
   }) : _dio = dio,
-       quizUrl = quizUrl ?? BaseUrl.quiz;
+       _quizUrlOverride = quizUrl;
 
   final Dio _dio;
-  final String quizUrl;
+  final String? _quizUrlOverride;
   final Duration timeout;
+
+  String get quizUrl => _quizUrlOverride ?? BaseUrl.quiz;
 
   Future<QuizResponse> generate({
     String? studentId,

@@ -4,7 +4,7 @@ class BaseUrl {
   ///
   /// الآن: Wi-Fi = 192.168.1.3
   /// إذا رجعت Hotspot من الموبايل غالبًا يصير 172.20.10.2
-  static const String baseURl = 'http://192.168.1.3:8000/api';
+  static const String baseURl = 'http://192.168.1.7:8000/api';
 
   static final String login = "$baseURl/login";
   static final String signUp = "$baseURl/auth/register";

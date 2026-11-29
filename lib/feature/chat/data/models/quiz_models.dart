@@ -1,3 +1,5 @@
+import 'chat_source.dart';
+
 class QuizQuestion {
   const QuizQuestion({
     required this.id,
@@ -31,23 +33,33 @@ class QuizResponse {
     required this.questions,
     this.topic = '',
     this.allowedCourses = const [],
+    this.sources = const [],
   });
 
-  factory QuizResponse.fromJson(Map<String, dynamic> json) => QuizResponse(
-        title: (json['title'] as String?) ?? 'Quiz',
-        topic: (json['topic'] as String?) ?? '',
-        allowedCourses: [
-          for (final c in (json['allowed_courses'] as List<dynamic>? ?? const []))
-            c.toString(),
-        ],
-        questions: [
-          for (final q in (json['questions'] as List<dynamic>? ?? const []))
-            if (q is Map<String, dynamic>) QuizQuestion.fromJson(q),
-        ],
-      );
+  factory QuizResponse.fromJson(Map<String, dynamic> json) {
+    final sourcesRaw = json['sources'] ?? json['source'];
+    return QuizResponse(
+      title: (json['title'] as String?) ?? 'Quiz',
+      topic: (json['topic'] as String?) ?? '',
+      allowedCourses: [
+        for (final c
+            in (json['allowed_courses'] as List<dynamic>? ?? const []))
+          c.toString(),
+      ],
+      questions: [
+        for (final q in (json['questions'] as List<dynamic>? ?? const []))
+          if (q is Map<String, dynamic>) QuizQuestion.fromJson(q),
+      ],
+      sources: [
+        for (final s in (sourcesRaw as List<dynamic>? ?? const []))
+          if (s is Map<String, dynamic>) ChatSource.fromJson(s),
+      ],
+    );
+  }
 
   final String title;
   final String topic;
   final List<String> allowedCourses;
   final List<QuizQuestion> questions;
+  final List<ChatSource> sources;
 }

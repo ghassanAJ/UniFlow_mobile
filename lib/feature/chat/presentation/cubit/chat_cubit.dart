@@ -16,7 +16,7 @@ String _defaultSessionId() =>
     's${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}'
     '${Random().nextInt(1 << 30).toRadixString(36)}';
 
-/// Cubit الشات — Dio FastAPI عادي (بدون streaming).
+/// Cubit الشات — `/api/chat` للأسئلة + `/api/quiz` للكويز المنظم.
 class ChatCubit extends Cubit<ChatState> {
   ChatCubit({
     required ChatRepository repository,
@@ -110,12 +110,103 @@ class ChatCubit extends Cubit<ChatState> {
   }
 
   void sendQuickAction(QuickAction action) {
+    if (action.usesQuizApi) {
+      unawaited(
+        generateQuiz(
+          topic: state.selectedCourse?.title,
+          numQuestions: action.numQuestions,
+        ),
+      );
+      return;
+    }
     unawaited(send(action.prompt));
+  }
+
+  /// توليد كويز MCQ منظم عبر `POST /api/quiz` ويعرضه داخل الشات.
+  Future<void> generateQuiz({
+    String? topic,
+    int numQuestions = 5,
+  }) async {
+    if (state.isStreaming) return;
+
+    final now = _clock();
+    final label = 'Practice Exam ($numQuestions questions)';
+    final user = UserMessage(id: _nextId(), createdAt: now, text: label);
+    final placeholder = AssistantMessage(
+      id: _nextId(),
+      createdAt: now,
+      isStreaming: true,
+      question: label,
+    );
+    _set(state.addMessages([user, placeholder], isStreaming: true));
+    _pendingAssistantId = placeholder.id;
+    _cancelled = false;
+
+    try {
+      final quiz = await _repo.generateQuiz(
+        studentId: studentId,
+        courseId: state.selectedCourseId,
+        topic: topic,
+        numQuestions: numQuestions,
+      );
+      if (_cancelled || isClosed) return;
+
+      _pendingAssistantId = null;
+      _set(
+        state
+            .replaceMessage(
+              QuizMessage(
+                id: placeholder.id,
+                createdAt: now,
+                title: quiz.title,
+                topic: quiz.topic,
+                questions: quiz.questions,
+                sources: _dedupe(quiz.sources),
+              ),
+            )
+            .copyWith(isStreaming: false),
+      );
+    } on ChatException catch (e) {
+      if (_cancelled || isClosed) return;
+      _finishError(placeholder.id, e);
+    } catch (_) {
+      if (_cancelled || isClosed) return;
+      _finishError(placeholder.id, const ChatException.unknown());
+    }
+  }
+
+  void selectQuizOption(String messageId, int questionIndex, int optionIndex) {
+    final m = state.byId[messageId];
+    if (m is! QuizMessage || m.submitted) return;
+    if (questionIndex < 0 || questionIndex >= m.questions.length) return;
+    final next = Map<int, int>.from(m.selections)..[questionIndex] = optionIndex;
+    _set(state.replaceMessage(m.copyWith(selections: next)));
+  }
+
+  void submitQuiz(String messageId) {
+    final m = state.byId[messageId];
+    if (m is! QuizMessage || m.submitted) return;
+    if (m.selections.length < m.questions.length) {
+      _set(
+        _withEvent(
+          state,
+          ChatEventKind.info,
+          'Answer all ${m.questions.length} questions first.',
+        ),
+      );
+      return;
+    }
+    _set(state.replaceMessage(m.copyWith(submitted: true)));
   }
 
   Future<void> retry(String assistantId) async {
     final m = state.byId[assistantId];
     if (m is! AssistantMessage || m.question == null || state.isStreaming) {
+      return;
+    }
+    if (m.question!.startsWith('Practice Exam')) {
+      _set(state.removeMessage(assistantId).copyWith(isStreaming: false));
+      await generateQuiz();
       return;
     }
     _set(

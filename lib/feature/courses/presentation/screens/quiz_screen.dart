@@ -1,11 +1,17 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uniflow/core/color/app_colors.dart';
 import 'package:uniflow/core/router/app_routes.dart';
 import 'package:uniflow/core/style/app_text_styles.dart';
+import 'package:uniflow/feature/chat/data/datasources/quiz_remote_data_source.dart';
+import 'package:uniflow/feature/courses/presentation/cubit/quiz_cubit.dart';
+import 'package:uniflow/feature/courses/presentation/cubit/quiz_state.dart';
+import 'package:uniflow/feature/courses/presentation/screens/quiz_screen_args.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // ملف واحد — افصله بيدك حسب هالأقسام:
@@ -35,21 +41,21 @@ class QuizInfo {
   });
 }
 
-class QuizQuestion {
+class QuizQuestionUi {
   final String id;
   final String title;
   final int points;
   final List<String> options;
-
-  /// اختياري: فهرس الإجابة الصحيحة (إذا بدك تصحيح محلي).
   final int? correctIndex;
+  final String explanation;
 
-  const QuizQuestion({
+  const QuizQuestionUi({
     required this.id,
     required this.title,
     required this.options,
     this.points = 2,
     this.correctIndex,
+    this.explanation = '',
   });
 }
 
@@ -294,32 +300,48 @@ class AnswerOption extends StatelessWidget {
     required this.text,
     required this.selected,
     required this.onTap,
+    this.submitted = false,
+    this.isCorrect = false,
   });
 
   final String letter;
   final String text;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final bool submitted;
+  final bool isCorrect;
 
   @override
   Widget build(BuildContext context) {
+    Color bg = AppColors.backgroundDisabled;
+    Color border = Colors.transparent;
+    if (submitted) {
+      if (isCorrect) {
+        bg = const Color(0xFFE8F5E9);
+        border = const Color(0xFF2E7D32);
+      } else if (selected) {
+        bg = const Color(0xFFFFEBEE);
+        border = AppColors.textRed;
+      }
+    } else if (selected) {
+      bg = AppColors.primarySoft;
+      border = AppColors.primary;
+    }
+
     return GestureDetector(
-      onTap: onTap,
+      onTap: submitted ? null : onTap,
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primarySoft : AppColors.backgroundDisabled,
+          color: bg,
           borderRadius: BorderRadius.circular(14.r),
-          border: Border.all(
-            color: selected ? AppColors.primary : Colors.transparent,
-            width: 1.2,
-          ),
+          border: Border.all(color: border, width: 1.2),
         ),
         child: Row(
           children: [
-            _LetterBadge(letter: letter, selected: selected),
+            _LetterBadge(letter: letter, selected: selected || (submitted && isCorrect)),
             SizedBox(width: 12.w),
             Expanded(
               child: Text(
@@ -331,7 +353,7 @@ class AnswerOption extends StatelessWidget {
                 ),
               ),
             ),
-            _RadioDot(selected: selected),
+            _RadioDot(selected: selected || (submitted && isCorrect)),
           ],
         ),
       ),
@@ -553,12 +575,14 @@ class QuestionCard extends StatelessWidget {
     required this.question,
     required this.selectedIndex,
     required this.onSelected,
+    this.submitted = false,
   });
 
   final int number; // يبدأ من 1
-  final QuizQuestion question;
+  final QuizQuestionUi question;
   final int? selectedIndex;
   final ValueChanged<int> onSelected;
+  final bool submitted;
 
   @override
   Widget build(BuildContext context) {
@@ -596,7 +620,19 @@ class QuestionCard extends StatelessWidget {
               letter: String.fromCharCode(65 + i), // A B C D ...
               text: question.options[i],
               selected: selectedIndex == i,
+              submitted: submitted,
+              isCorrect: question.correctIndex == i,
               onTap: () => onSelected(i),
+            ),
+          ],
+          if (submitted && question.explanation.isNotEmpty) ...[
+            SizedBox(height: 12.h),
+            Text(
+              question.explanation,
+              style: AppTextStyles.s12w400.copyWith(
+                height: 1.45,
+                color: AppColors.textGrey,
+              ),
             ),
           ],
         ],
@@ -681,76 +717,77 @@ class QuizSubmitBar extends StatelessWidget {
 }
 
 // ───────────────────────────────────────────────────────────────────────────
-// 4) SCREEN
+// 4) SCREEN — Cubit + Dio → POST /api/quiz
 // ───────────────────────────────────────────────────────────────────────────
 
-/// الشاشة: تجمع الـ widgets وتدير الإجابات والمؤقّت فقط.
-class QuizScreen extends StatefulWidget {
-  const QuizScreen({super.key});
+/// شاشة كويز مولَّد من محاضرات الطالب عبر FastAPI.
+class QuizScreen extends StatelessWidget {
+  const QuizScreen({
+    super.key,
+    this.args = const QuizScreenArgs(),
+    this.dio,
+  });
+
+  final QuizScreenArgs args;
+  final Dio? dio;
 
   @override
-  State<QuizScreen> createState() => _QuizScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) {
+        final client = dio ??
+            Dio(
+              BaseOptions(
+                connectTimeout: const Duration(seconds: 20),
+                sendTimeout: const Duration(seconds: 60),
+                receiveTimeout: const Duration(seconds: 120),
+              ),
+            );
+        return QuizCubit(
+          remote: QuizRemoteDataSource(dio: client),
+          studentId: args.studentId,
+          courseId: args.courseId,
+          topic: args.topic,
+          numQuestions: args.numQuestions,
+        )..load();
+      },
+      child: const _QuizView(),
+    );
+  }
 }
 
-class _QuizScreenState extends State<QuizScreen> {
-  // بيانات تجريبية — استبدلها بالـ API
-  static const _info = QuizInfo(
-    moduleLabel: 'Module Assessment',
-    title: 'Chapter’s Title - Quiz',
-    description: 'Test your comprehension across core foundational '
-        'principles before advancing.',
-    passingPercent: 80,
-    duration: Duration(minutes: 10),
-  );
-
-  static const _options = [
-    'First Answer',
-    'Second Answer',
-    'Third Answer',
-    'Forth Answer',
-  ];
-
-  static const _questions = <QuizQuestion>[
-    QuizQuestion(
-      id: 'q1',
-      title: 'Question Full Title Question Title Question Title ?',
-      options: _options,
-      correctIndex: 1,
-    ),
-    QuizQuestion(
-        id: 'q2', title: 'Question Full Title Question ?', options: _options),
-    QuizQuestion(
-        id: 'q3', title: 'Question Full Title Question ?', options: _options),
-    QuizQuestion(
-        id: 'q4', title: 'Question Full Title Question ?', options: _options),
-    QuizQuestion(
-        id: 'q5', title: 'Question Full Title Question ?', options: _options),
-  ];
-
-  /// questionId -> index الخيار المختار
-  final Map<String, int> _answers = {};
-
-  late int _remaining = _info.duration.inSeconds;
-  Timer? _timer;
+class _QuizView extends StatefulWidget {
+  const _QuizView();
 
   @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (_remaining <= 1) {
-        _timer?.cancel();
-        setState(() => _remaining = 0);
-        _submit(force: true); // انتهى الوقت: تسليم تلقائي
-      } else {
-        setState(() => _remaining--);
-      }
-    });
-  }
+  State<_QuizView> createState() => _QuizViewState();
+}
+
+class _QuizViewState extends State<_QuizView> {
+  Timer? _timer;
+  int _remaining = 0;
+  bool _timerStarted = false;
 
   @override
   void dispose() {
     _timer?.cancel();
     super.dispose();
+  }
+
+  void _ensureTimer(CourseQuizState state) {
+    if (_timerStarted || state.status != QuizStatus.ready) return;
+    _timerStarted = true;
+    _remaining = state.duration.inSeconds;
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      if (_remaining <= 1) {
+        _timer?.cancel();
+        setState(() => _remaining = 0);
+        context.read<QuizCubit>().submit(force: true);
+      } else {
+        setState(() => _remaining--);
+      }
+    });
   }
 
   String get _timeText {
@@ -759,12 +796,11 @@ class _QuizScreenState extends State<QuizScreen> {
     return '$m:$s';
   }
 
-  int get _totalPoints => _questions.fold(0, (sum, q) => sum + q.points);
+  Future<void> _submit(BuildContext context, CourseQuizState state) async {
+    final cubit = context.read<QuizCubit>();
+    final unanswered = state.questions.length - state.selections.length;
 
-  Future<void> _submit({bool force = false}) async {
-    final unanswered = _questions.length - _answers.length;
-
-    if (!force && unanswered > 0) {
+    if (unanswered > 0) {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -777,64 +813,212 @@ class _QuizScreenState extends State<QuizScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: Text('Review',
-                  style: AppTextStyles.s14w600
-                      .copyWith(color: AppColors.textGrey)),
+              child: Text(
+                'Review',
+                style: AppTextStyles.s14w600.copyWith(color: AppColors.textGrey),
+              ),
             ),
             TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text('Submit',
-                  style: AppTextStyles.s14w600
-                      .copyWith(color: AppColors.primary)),
+              child: Text(
+                'Submit',
+                style: AppTextStyles.s14w600.copyWith(color: AppColors.primary),
+              ),
             ),
           ],
         ),
       );
-      if (ok != true || !mounted) return;
+      if (ok != true || !context.mounted) return;
+      cubit.submit(force: true);
+    } else {
+      cubit.submit();
     }
 
     _timer?.cancel();
-
-    // TODO: أرسل _answers للـ API أو انتقل لشاشة النتيجة.
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Submitted ${_answers.length}/${_questions.length}')),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    // عناصر القائمة: هيدر + الأسئلة + بطاقة التسليم
-    final itemCount = _questions.length + 2;
+    return BlocConsumer<QuizCubit, CourseQuizState>(
+      listenWhen: (p, c) =>
+          p.status != c.status && c.status == QuizStatus.submitted,
+      listener: (context, state) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Score: ${state.score}/${state.questions.length}'
+              ' (${state.scorePercent}%)'
+              '${state.passed ? ' — Passed' : ' — Keep practicing'}',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      },
+      builder: (context, state) {
+        _ensureTimer(state);
 
-    return Scaffold(
-      backgroundColor: AppColors.backgroundPrimary,
-      appBar: QuizAppBar(timeText: _timeText, onProfile: () {}),
-      bottomNavigationBar: QuizSubmitBar(onSubmit: _submit),
-      body: ListView.separated(
-        padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 24.h),
-        itemCount: itemCount,
-        separatorBuilder: (_, __) => SizedBox(height: 16.h),
-        itemBuilder: (_, i) {
-          if (i == 0) {
-            return QuizHeader(
-              info: _info,
-              questionsCount: _questions.length,
-              totalPoints: _totalPoints,
-              answered: _answers.length,
-            );
-          }
-          if (i == itemCount - 1) {
-            return QuizSubmitCard(onSubmit: _submit);
-          }
-          final q = _questions[i - 1];
-          return QuestionCard(
-            number: i,
-            question: q,
-            selectedIndex: _answers[q.id],
-            onSelected: (opt) => setState(() => _answers[q.id] = opt),
+        return Scaffold(
+          backgroundColor: AppColors.backgroundPrimary,
+          appBar: QuizAppBar(
+            title: state.title.isEmpty ? 'Quiz' : state.title,
+            timeText: state.status == QuizStatus.ready ||
+                    state.status == QuizStatus.submitted
+                ? _timeText
+                : '--:--',
+            onProfile: () {},
+          ),
+          bottomNavigationBar: state.status == QuizStatus.ready
+              ? QuizSubmitBar(onSubmit: () => _submit(context, state))
+              : null,
+          body: switch (state.status) {
+            QuizStatus.initial || QuizStatus.loading => const Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              ),
+            QuizStatus.error => _QuizError(
+                message: state.errorMessage ?? 'Something went wrong.',
+                onRetry: () => context.read<QuizCubit>().load(),
+              ),
+            QuizStatus.ready || QuizStatus.submitted => _QuizBody(
+                state: state,
+                onSubmit: () => _submit(context, state),
+              ),
+          },
+        );
+      },
+    );
+  }
+}
+
+class _QuizBody extends StatelessWidget {
+  const _QuizBody({required this.state, required this.onSubmit});
+
+  final CourseQuizState state;
+  final VoidCallback onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.read<QuizCubit>();
+    final submitted = state.status == QuizStatus.submitted;
+    final info = QuizInfo(
+      moduleLabel: 'Module Assessment',
+      title: state.title,
+      description: state.topic.isNotEmpty
+          ? 'Topic: ${state.topic}. Generated from your enrolled lectures.'
+          : 'Test your comprehension from your enrolled lectures.',
+      passingPercent: state.passingPercent,
+      duration: state.duration,
+    );
+    final itemCount = state.questions.length + 2;
+
+    return ListView.separated(
+      padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 24.h),
+      itemCount: itemCount,
+      separatorBuilder: (_, __) => SizedBox(height: 16.h),
+      itemBuilder: (_, i) {
+        if (i == 0) {
+          return Column(
+            children: [
+              QuizHeader(
+                info: info,
+                questionsCount: state.questions.length,
+                totalPoints: state.totalPoints,
+                answered: state.answeredCount,
+              ),
+              if (submitted) ...[
+                SizedBox(height: 16.h),
+                _ScoreBanner(
+                  score: state.score,
+                  total: state.questions.length,
+                  percent: state.scorePercent,
+                  passed: state.passed,
+                ),
+              ],
+            ],
           );
-        },
+        }
+        if (i == itemCount - 1) {
+          if (submitted) return const SizedBox.shrink();
+          return QuizSubmitCard(onSubmit: onSubmit);
+        }
+        final q = state.questions[i - 1];
+        return QuestionCard(
+          number: i,
+          question: QuizQuestionUi(
+            id: q.id,
+            title: q.question,
+            options: q.options,
+            points: state.pointsPerQuestion,
+            correctIndex: q.answerIndex,
+            explanation: q.explanation,
+          ),
+          selectedIndex: state.selections[q.id],
+          submitted: submitted,
+          onSelected: (opt) => cubit.selectAnswer(q.id, opt),
+        );
+      },
+    );
+  }
+}
+
+class _ScoreBanner extends StatelessWidget {
+  const _ScoreBanner({
+    required this.score,
+    required this.total,
+    required this.percent,
+    required this.passed,
+  });
+
+  final int score;
+  final int total;
+  final int percent;
+  final bool passed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(16.r),
+      decoration: BoxDecoration(
+        color: passed ? const Color(0xFFE8F5E9) : AppColors.ligthPrimary,
+        borderRadius: BorderRadius.circular(16.r),
+        border: Border.all(
+          color: passed ? const Color(0xFF2E7D32) : AppColors.primarySoft,
+        ),
+      ),
+      child: Text(
+        'Your score: $score / $total  ($percent%)'
+        '${passed ? ' — Passed' : ' — Below passing score'}',
+        style: AppTextStyles.s14w600.copyWith(color: AppColors.textBlack),
+      ),
+    );
+  }
+}
+
+class _QuizError extends StatelessWidget {
+  const _QuizError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.all(24.w),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.wifi_off_rounded, size: 40.sp, color: AppColors.textGrey),
+            SizedBox(height: 12.h),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: AppTextStyles.s14w400.copyWith(color: AppColors.textGrey),
+            ),
+            SizedBox(height: 16.h),
+            GradientButton(label: 'Try again', onPressed: onRetry, height: 48),
+          ],
+        ),
       ),
     );
   }

@@ -1,0 +1,136 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:uniflow/core/color/app_colors.dart';
+import 'package:uniflow/core/style/app_text_styles.dart';
+// import 'package:uniflow/core/text_style/app_text_styles.dart';
+
+import '../../data/repositories/planner_repository.dart';
+import '../cubit/planner_cubit.dart';
+import '../cubit/planner_state.dart';
+import '../widget/agenda_header.dart';
+import '../widget/agenda_sliver.dart';
+import '../widget/focus_goal_card.dart';
+import '../widget/planner_header.dart';
+import '../widget/schedule_title_row.dart';
+import '../widget/term_streak_row.dart';
+import '../widget/week_strip.dart';
+
+/// شاشة Home / Study Schedule.
+///
+/// [repository]: مصدر البيانات. الافتراضي بالذاكرة (للتجربة). للحفظ الدائم استخدم
+/// JsonPlannerRepository مع SharedPreferences (انظر README).
+/// الـ nav السفلي مش هون — الـ AppShell مسؤول عنه. [bottomSpace] لترك مساحة تحته.
+class PlannerScreen extends StatelessWidget {
+  const PlannerScreen({
+    super.key,
+    this.repository,
+    this.onFilter,
+    this.onProfile,
+    this.bottomSpace = 24,
+  });
+
+  final PlannerRepository? repository;
+  final VoidCallback? onFilter;
+  final VoidCallback? onProfile;
+  final double bottomSpace;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => PlannerCubit(repository: repository ?? InMemoryPlannerRepository())..load(),
+      child: _PlannerView(onFilter: onFilter, onProfile: onProfile, bottomSpace: bottomSpace),
+    );
+  }
+}
+
+class _PlannerView extends StatelessWidget {
+  const _PlannerView({this.onFilter, this.onProfile, required this.bottomSpace});
+
+  final VoidCallback? onFilter;
+  final VoidCallback? onProfile;
+  final double bottomSpace;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<PlannerCubit, PlannerState>(
+      // أحداث لمرة وحدة → SnackBar (مع Undo بعد الحذف)
+      listenWhen: (p, c) => c.event != null && c.event?.id != p.event?.id,
+      listener: (context, state) {
+        final e = state.event!;
+        final cubit = context.read<PlannerCubit>();
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(e.message),
+              behavior: SnackBarBehavior.floating,
+              duration: Duration(seconds: e.kind == PlannerEventKind.undo ? 4 : 2),
+              action: e.kind == PlannerEventKind.undo
+                  ? SnackBarAction(label: 'Undo', onPressed: cubit.undoDelete)
+                  : null,
+            ),
+          );
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.backgroundPrimary,
+        body: SafeArea(
+          bottom: false,
+          child: BlocSelector<PlannerCubit, PlannerState, PlannerStatus>(
+            selector: (s) => s.status,
+            builder: (context, status) {
+              switch (status) {
+                case PlannerStatus.loading:
+                  return const Center(
+                    child: CircularProgressIndicator(color: AppColors.primary, strokeWidth: 2.5),
+                  );
+                case PlannerStatus.failure:
+                  return _LoadError(onRetry: () => context.read<PlannerCubit>().load());
+                case PlannerStatus.ready:
+                  return CustomScrollView(
+                    slivers: [
+                      SliverToBoxAdapter(child: PlannerHeader(onFilter: onFilter, onProfile: onProfile)),
+                      const SliverToBoxAdapter(child: TermStreakRow()),
+                      const SliverToBoxAdapter(child: ScheduleTitleRow()),
+                      SliverToBoxAdapter(child: SizedBox(height: 12.h)),
+                      const SliverToBoxAdapter(child: WeekStrip()),
+                      SliverToBoxAdapter(child: SizedBox(height: 8.h)),
+                      const SliverToBoxAdapter(child: FocusGoalCard()),
+                      const SliverToBoxAdapter(child: AgendaHeader()),
+                      const AgendaSliver(),
+                      SliverToBoxAdapter(child: SizedBox(height: bottomSpace.h)),
+                    ],
+                  );
+              }
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LoadError extends StatelessWidget {
+  const _LoadError({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.error_outline_rounded, size: 40.sp, color: AppColors.textRed),
+          SizedBox(height: 10.h),
+          Text(
+            'Couldn’t load your schedule',
+            style: AppTextStyles.s14w600.copyWith(color: AppColors.textBlack),
+          ),
+          SizedBox(height: 12.h),
+          OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+        ],
+      ),
+    );
+  }
+}

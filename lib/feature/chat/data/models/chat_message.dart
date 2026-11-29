@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 
 import 'chat_source.dart';
 import 'content_block.dart';
+import 'quiz_models.dart';
 
 enum MessageFeedback { none, up, down }
 
@@ -103,4 +104,65 @@ class QuickCheckMessage extends ChatMessage {
 
   @override
   List<Object?> get props => [id, createdAt, prompt];
+}
+
+/// كويز MCQ منظم من `POST /api/quiz` داخل الشات.
+class QuizMessage extends ChatMessage {
+  const QuizMessage({
+    required super.id,
+    required super.createdAt,
+    required this.title,
+    required this.questions,
+    this.topic = '',
+    this.sources = const [],
+    this.selections = const {},
+    this.submitted = false,
+  });
+
+  final String title;
+  final String topic;
+  final List<QuizQuestion> questions;
+  final List<ChatSource> sources;
+
+  /// questionIndex → optionIndex
+  final Map<int, int> selections;
+  final bool submitted;
+
+  int get answeredCount => selections.length;
+
+  int get score {
+    if (!submitted) return 0;
+    var n = 0;
+    for (var i = 0; i < questions.length; i++) {
+      if (selections[i] == questions[i].answerIndex) n++;
+    }
+    return n;
+  }
+
+  QuizMessage copyWith({
+    Map<int, int>? selections,
+    bool? submitted,
+  }) =>
+      QuizMessage(
+        id: id,
+        createdAt: createdAt,
+        title: title,
+        topic: topic,
+        questions: questions,
+        sources: sources,
+        selections: selections ?? this.selections,
+        submitted: submitted ?? this.submitted,
+      );
+
+  @override
+  List<Object?> get props => [
+        id,
+        createdAt,
+        title,
+        topic,
+        questions,
+        sources,
+        selections,
+        submitted,
+      ];
 }
