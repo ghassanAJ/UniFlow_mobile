@@ -64,6 +64,48 @@ class _HomeScreenState extends State<HomeScreen> {
               child: ContinueLearningCard(course: MockData.activeCourse),
             ),
             _gap,
+            Padding(
+              padding: _pad,
+              child: Material(
+                color: AppColors.primarySoft,
+                borderRadius: BorderRadius.circular(16),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => context.push(AppRoutes.planner),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    child: Row(
+                      children: [
+                        Icon(Icons.auto_awesome_rounded, color: AppColors.primaryDark),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Study planner',
+                                style: TextStyle(
+                                  color: AppColors.textBlack,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Your study schedule, saved on this device',
+                                style: TextStyle(color: AppColors.textGrey, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded, color: AppColors.textGrey),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            _gap,
             const Padding(
               padding: _pad,
               child: PromoBanner(

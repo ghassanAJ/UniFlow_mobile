@@ -11,6 +11,7 @@ import 'package:uniflow/feature/courses/presentation/screens/courses_screen.dart
 import 'package:uniflow/feature/courses/presentation/screens/quiz_screen.dart';
 import 'package:uniflow/feature/courses/presentation/screens/quiz_screen_args.dart';
 import 'package:uniflow/feature/home/presentation/screen/main_screen.dart';
+import 'package:uniflow/feature/planner/presentation/screens/planner_screen.dart';
 import 'package:uniflow/feature/profile/presentation/screen/profile_page.dart';
 import 'package:uniflow/feature/splash/presentation/screens/splash_screen.dart';
 import 'package:uniflow/feature/teacher/presentation/screens/teacher_details.dart';
@@ -89,6 +90,11 @@ GoRouter buildRouter(AppCubit appCubit) => GoRouter(
             : const QuizScreenArgs(studentId: 's1', numQuestions: 5);
         return QuizScreen(args: args);
       },
+    ),
+    GoRoute(
+      path: AppRoutes.planner,
+      name: 'planner',
+      builder: (context, state) => PlannerScreen(onBack: () => context.pop()),
     ),
     GoRoute(
       path: AppRoutes.profile,

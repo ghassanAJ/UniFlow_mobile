@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../data/models/focus_session.dart';
+import '../../data/models/planner_ai_data.dart';
 import '../../data/models/planner_settings.dart';
 import '../../data/models/study_task.dart';
 import '../../data/utils/planner_dates.dart';
@@ -35,6 +36,7 @@ class PlannerState extends Equatable {
     required this.settings,
     required this.focus,
     required this.event,
+    required this.ai,
     required this.agenda,
     required this.studiedMinutes,
     required this.busyDays,
@@ -50,6 +52,7 @@ class PlannerState extends Equatable {
         settings: PlannerSettings(termStart: today),
         focus: null,
         event: null,
+        ai: PlannerAiData.initial(),
         agenda: const [],
         studiedMinutes: 0,
         busyDays: const {},
@@ -64,6 +67,7 @@ class PlannerState extends Equatable {
   final PlannerSettings settings;
   final FocusSession? focus;
   final PlannerEvent? event;
+  final PlannerAiData ai;
 
   // ---- مشتقة ----
   /// مهام اليوم المختار: غير المكتملة أولاً (العاجل ثم بالوقت)، والمكتملة بالآخر.
@@ -99,6 +103,7 @@ class PlannerState extends Equatable {
     FocusSession? focus,
     bool clearFocus = false,
     PlannerEvent? event,
+    PlannerAiData? ai,
   }) {
     final newTasks = tasks ?? this.tasks;
     final newFree = freeFocus ?? this.freeFocus;
@@ -116,6 +121,7 @@ class PlannerState extends Equatable {
       settings: settings ?? this.settings,
       focus: clearFocus ? null : (focus ?? this.focus),
       event: event ?? this.event,
+      ai: ai ?? this.ai,
       agenda: needDerive ? _agendaFor(newTasks, newDay) : agenda,
       studiedMinutes: needDerive ? _studied(newTasks, newFree, newDay) : studiedMinutes,
       busyDays: needDerive ? _busy(newTasks) : busyDays,
@@ -162,6 +168,7 @@ class PlannerState extends Equatable {
         settings,
         focus,
         event,
+        ai,
         agenda,
         studiedMinutes,
         busyDays,

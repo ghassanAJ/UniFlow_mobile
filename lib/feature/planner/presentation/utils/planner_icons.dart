@@ -7,6 +7,7 @@ IconData taskTypeIcon(TaskType type) => switch (type) {
       TaskType.lecture => Icons.smart_display_outlined,
       TaskType.assignment => Icons.assignment_outlined,
       TaskType.study => Icons.menu_book_outlined,
+      TaskType.exam => Icons.school_outlined,
     };
 
 String taskTypeLabel(TaskType type) => switch (type) {
@@ -14,4 +15,5 @@ String taskTypeLabel(TaskType type) => switch (type) {
       TaskType.lecture => 'Lecture',
       TaskType.assignment => 'Assignment',
       TaskType.study => 'Study',
+      TaskType.exam => 'Exam',
     };

@@ -5,6 +5,7 @@ import 'package:uniflow/core/color/app_colors.dart';
 import 'package:uniflow/core/style/app_text_styles.dart';
 // import 'package:uniflow/core/text_style/app_text_styles.dart';
 
+import '../../data/repositories/hive_planner_repository.dart';
 import '../../data/repositories/planner_repository.dart';
 import '../cubit/planner_cubit.dart';
 import '../cubit/planner_state.dart';
@@ -16,39 +17,49 @@ import '../widget/schedule_title_row.dart';
 import '../widget/term_streak_row.dart';
 import '../widget/week_strip.dart';
 
-/// شاشة Home / Study Schedule.
-///
-/// [repository]: مصدر البيانات. الافتراضي بالذاكرة (للتجربة). للحفظ الدائم استخدم
-/// JsonPlannerRepository مع SharedPreferences (انظر README).
+/// شاشة Study Schedule. البيانات والمخطط المحلي في Hive، من دون باك.
 /// الـ nav السفلي مش هون — الـ AppShell مسؤول عنه. [bottomSpace] لترك مساحة تحته.
 class PlannerScreen extends StatelessWidget {
   const PlannerScreen({
     super.key,
     this.repository,
+    this.aiRepository,
     this.onFilter,
     this.onProfile,
+    this.onBack,
     this.bottomSpace = 24,
   });
 
   final PlannerRepository? repository;
+  final PlannerAiRepository? aiRepository;
   final VoidCallback? onFilter;
   final VoidCallback? onProfile;
+  final VoidCallback? onBack;
   final double bottomSpace;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => PlannerCubit(repository: repository ?? InMemoryPlannerRepository())..load(),
-      child: _PlannerView(onFilter: onFilter, onProfile: onProfile, bottomSpace: bottomSpace),
+      create: (_) => PlannerCubit(
+        repository: repository ?? HivePlannerRepository(),
+        aiRepository: aiRepository ?? HivePlannerAiRepository(),
+      )..load(),
+      child: _PlannerView(
+        onFilter: onFilter,
+        onProfile: onProfile,
+        onBack: onBack,
+        bottomSpace: bottomSpace,
+      ),
     );
   }
 }
 
 class _PlannerView extends StatelessWidget {
-  const _PlannerView({this.onFilter, this.onProfile, required this.bottomSpace});
+  const _PlannerView({this.onFilter, this.onProfile, this.onBack, required this.bottomSpace});
 
   final VoidCallback? onFilter;
   final VoidCallback? onProfile;
+  final VoidCallback? onBack;
   final double bottomSpace;
 
   @override
@@ -89,7 +100,9 @@ class _PlannerView extends StatelessWidget {
                 case PlannerStatus.ready:
                   return CustomScrollView(
                     slivers: [
-                      SliverToBoxAdapter(child: PlannerHeader(onFilter: onFilter, onProfile: onProfile)),
+                      SliverToBoxAdapter(
+                        child: PlannerHeader(onFilter: onFilter, onProfile: onProfile, onBack: onBack),
+                      ),
                       const SliverToBoxAdapter(child: TermStreakRow()),
                       const SliverToBoxAdapter(child: ScheduleTitleRow()),
                       SliverToBoxAdapter(child: SizedBox(height: 12.h)),

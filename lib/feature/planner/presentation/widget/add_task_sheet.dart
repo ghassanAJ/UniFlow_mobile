@@ -60,6 +60,12 @@ class _AddTaskFormState extends State<_AddTaskForm> {
 
   bool get _isEdit => widget.initial != null;
 
+  int? _dueFor(TaskFormState form) {
+    if (form.type == TaskType.exam) return form.startMinutes;
+    if (form.type == TaskType.quiz || form.type == TaskType.assignment) return 23 * 60 + 59;
+    return null;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -118,11 +124,11 @@ class _AddTaskFormState extends State<_AddTaskForm> {
         description: _notes.text,
         type: s.type,
         isUrgent: s.isUrgent,
-        // الاختبارات والواجبات: موعد التسليم نهاية اليوم افتراضياً
-        dueMinutes: (s.type == TaskType.quiz || s.type == TaskType.assignment) ? 23 * 60 + 59 : null,
+        dueMinutes: _dueFor(s),
       );
     } else {
       final course = _course.text.trim();
+      final due = _dueFor(s);
       planner.updateTask(initial.copyWith(
         title: title,
         date: s.date,
@@ -133,6 +139,8 @@ class _AddTaskFormState extends State<_AddTaskForm> {
         description: _notes.text.trim(),
         type: s.type,
         isUrgent: s.isUrgent,
+        dueMinutes: due,
+        clearDue: due == null,
       ));
     }
     Navigator.of(context).pop();

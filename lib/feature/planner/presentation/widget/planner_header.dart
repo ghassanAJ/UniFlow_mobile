@@ -11,10 +11,11 @@ import '../utils/planner_format.dart';
 
 /// الهيدر العلوي: 📅 Today, Nov 26 / Home + أزرار.
 class PlannerHeader extends StatelessWidget {
-  const PlannerHeader({super.key, this.onFilter, this.onProfile});
+  const PlannerHeader({super.key, this.onFilter, this.onProfile, this.onBack});
 
   final VoidCallback? onFilter;
   final VoidCallback? onProfile;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +23,12 @@ class PlannerHeader extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(20.w, 8.h, 16.w, 0),
       child: Row(
         children: [
+          if (onBack != null) ...[
+            IconButton(
+              onPressed: onBack,
+              icon: Icon(Icons.arrow_back_rounded, size: 22.sp, color: AppColors.textBlack),
+            ),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

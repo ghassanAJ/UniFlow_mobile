@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:bloc/bloc.dart';
 
 import '../../data/models/focus_session.dart';
+import '../../data/models/planner_ai_data.dart';
 import '../../data/models/planner_data.dart';
 import '../../data/models/study_task.dart';
+import '../../data/repositories/hive_planner_repository.dart';
 import '../../data/repositories/planner_repository.dart';
 import '../../data/utils/planner_dates.dart';
 import 'planner_state.dart';
@@ -16,15 +18,18 @@ String _defaultId() => 't${DateTime.now().microsecondsSinceEpoch.toRadixString(3
 class PlannerCubit extends Cubit<PlannerState> {
   PlannerCubit({
     required PlannerRepository repository,
+    PlannerAiRepository? aiRepository,
     DateTime Function()? clock,
     this.tick = const Duration(seconds: 1),
     String Function()? idFactory,
   })  : _repo = repository,
+        _ai = aiRepository ?? InMemoryPlannerAiRepository(),
         _clock = clock ?? DateTime.now,
         _newId = idFactory ?? _defaultId,
         super(PlannerState.initial(today: dateOnly((clock ?? DateTime.now)())));
 
   final PlannerRepository _repo;
+  final PlannerAiRepository _ai;
   final DateTime Function() _clock;
   final String Function() _newId;
   final Duration tick;
@@ -50,10 +55,55 @@ class PlannerCubit extends Cubit<PlannerState> {
     unawaited(_repo.save(data).catchError((Object _) {}));
   }
 
+  void _persistAi() {
+    unawaited(_ai.save(state.ai).catchError((Object _) {}));
+  }
+
+  PlannerState _logged(
+    PlannerState base, {
+    required PlannerLogKind kind,
+    StudyTask? task,
+    int plannedMinutes = 0,
+    int actualMinutes = 0,
+    DateTime? plannedStart,
+    DateTime? actualStart,
+  }) {
+    final now = _clock();
+    final today = dateOnly(now);
+    final pending = base.tasks.where((t) => !t.isDone && isSameDay(t.date, today)).length;
+    var studied = base.freeFocus[dayKey(today)] ?? 0;
+    for (final item in base.tasks) {
+      if (isSameDay(item.date, today)) studied += item.studiedMinutes;
+    }
+    final event = PlannerLogEvent(
+      id: 'e${now.microsecondsSinceEpoch}$_eventSeq',
+      kind: kind,
+      taskId: task?.id,
+      course: task?.course,
+      type: task?.type.name,
+      plannedStart: plannedStart,
+      plannedMinutes: plannedMinutes,
+      actualStart: actualStart,
+      actualMinutes: actualMinutes,
+      timestamp: now,
+      hourOfDay: now.hour,
+      dayOfWeek: now.weekday,
+      pendingTasksToday: pending,
+      studiedMinutesToday: studied,
+      daysToDeadline: task?.deadlineDate.difference(today).inDays,
+    );
+    final events = [...base.ai.events, event];
+    final trimmed = events.length > PlannerAiData.maxEvents
+        ? events.sublist(events.length - PlannerAiData.maxEvents)
+        : events;
+    return base.copyWith(ai: base.ai.copyWith(events: trimmed));
+  }
+
   // ------------------------------------------------------------------ load
   Future<void> load() async {
     try {
       final data = await _repo.load();
+      final ai = await _ai.load();
       final today = dateOnly(_clock());
       _set(state.copyWith(
         status: PlannerStatus.ready,
@@ -62,6 +112,7 @@ class PlannerCubit extends Cubit<PlannerState> {
         tasks: data.tasks,
         freeFocus: data.freeFocus,
         settings: data.settings,
+        ai: ai,
       ));
     } catch (_) {
       _set(state.copyWith(status: PlannerStatus.failure));
@@ -151,15 +202,22 @@ class PlannerCubit extends Cubit<PlannerState> {
       _stopTicker();
       clearFocus = true;
     }
-    _set(state.copyWith(
-      tasks: [
-        for (final t in state.tasks)
-          if (t.id != id) t,
-      ],
-      clearFocus: clearFocus,
-      event: _event(PlannerEventKind.undo, 'Task deleted'),
-    ));
+    final next = _logged(
+      state.copyWith(
+        tasks: [
+          for (final t in state.tasks)
+            if (t.id != id) t,
+        ],
+        clearFocus: clearFocus,
+        event: _event(PlannerEventKind.undo, 'Task deleted'),
+      ),
+      kind: PlannerLogKind.taskSkipped,
+      task: task,
+      plannedMinutes: task.durationMin,
+    );
+    _set(next);
     _persist();
+    _persistAi();
   }
 
   void undoDelete() {
@@ -174,14 +232,28 @@ class PlannerCubit extends Cubit<PlannerState> {
     final task = state.taskById(id);
     if (task == null) return;
     final before = state.studiedMinutes;
-    final next = state.copyWith(
+    final done = !task.isDone;
+    var next = state.copyWith(
       tasks: [
         for (final t in state.tasks)
-          if (t.id == id) t.copyWith(isDone: !t.isDone) else t,
+          if (t.id == id) t.copyWith(isDone: done) else t,
       ],
     );
-    _set(_withGoalCelebration(before, next));
+    next = _withGoalCelebration(before, next);
+    if (done) {
+      final updated = next.taskById(id) ?? task.copyWith(isDone: true);
+      next = _logged(
+        next,
+        kind: PlannerLogKind.taskCompleted,
+        task: updated,
+        plannedMinutes: updated.durationMin,
+        actualMinutes: updated.studiedMinutes,
+        actualStart: _clock(),
+      );
+    }
+    _set(next);
     _persist();
+    if (done) _persistAi();
   }
 
   StudyTask? _conflictWith(StudyTask task, List<StudyTask> others) {
@@ -218,15 +290,37 @@ class PlannerCubit extends Cubit<PlannerState> {
       return;
     }
     final total = minutes.clamp(1, 180) * 60;
-    _set(state.copyWith(
+    final linked = state.taskById(taskId);
+    final started = _clock();
+    var next = state.copyWith(
       focus: FocusSession(
-        taskId: state.taskById(taskId) == null ? null : taskId,
+        taskId: linked == null ? null : taskId,
         totalSeconds: total,
         remainingSeconds: total,
         isRunning: true,
-        endsAt: _clock().add(Duration(seconds: total)),
+        endsAt: started.add(Duration(seconds: total)),
       ),
-    ));
+    );
+    DateTime? plannedStart;
+    if (linked != null) {
+      plannedStart = DateTime(
+        linked.date.year,
+        linked.date.month,
+        linked.date.day,
+        linked.startMinutes ~/ 60,
+        linked.startMinutes % 60,
+      );
+    }
+    next = _logged(
+      next,
+      kind: PlannerLogKind.taskStarted,
+      task: linked,
+      plannedMinutes: linked?.durationMin ?? minutes,
+      plannedStart: plannedStart,
+      actualStart: started,
+    );
+    _set(next);
+    _persistAi();
     _startTicker();
   }
 
@@ -322,8 +416,28 @@ class PlannerCubit extends Cubit<PlannerState> {
       event: _event(PlannerEventKind.info, message),
     );
     next = _withGoalCelebration(before, next);
+    final updated = linked == null ? null : next.taskById(linked.id);
+    next = _logged(
+      next,
+      kind: PlannerLogKind.focusStopped,
+      task: updated ?? linked,
+      plannedMinutes: f.totalSeconds ~/ 60,
+      actualMinutes: minutes,
+      actualStart: _clock().subtract(Duration(minutes: minutes)),
+    );
+    if (markTaskDone && updated != null) {
+      next = _logged(
+        next,
+        kind: PlannerLogKind.taskCompleted,
+        task: updated,
+        plannedMinutes: updated.durationMin,
+        actualMinutes: updated.studiedMinutes,
+        actualStart: _clock(),
+      );
+    }
     _set(next);
     _persist();
+    _persistAi();
   }
 
   @override

@@ -13,7 +13,10 @@ class BaseUrl {
   static final String verifyForgotPasswordOtp = "$baseURl/auth/forgot/verify";
   static final String resendOtp = "$baseURl/auth/resend-otp";
 
-  // Chat + Quiz — FastAPI (من محاضرات الطالب فقط)
+  // Chat + Quiz + Guidance — FastAPI (من محاضرات الطالب فقط)
   static final String chat = '$baseURl/chat';
   static final String quiz = '$baseURl/quiz';
+  static final String quizSubmit = '$baseURl/quiz/submit';
+  static final String guidanceImmediate = '$baseURl/guidance/immediate';
+  static final String guidanceWeekly = '$baseURl/guidance/weekly';
 }

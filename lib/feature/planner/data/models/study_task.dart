@@ -4,7 +4,7 @@ import 'package:equatable/equatable.dart';
 
 import '../utils/planner_dates.dart';
 
-enum TaskType { quiz, lecture, study, assignment }
+enum TaskType { quiz, lecture, study, assignment, exam }
 
 /// مهمة / جلسة دراسة بالأجندة.
 class StudyTask extends Equatable {
@@ -21,6 +21,11 @@ class StudyTask extends Equatable {
     this.isDone = false,
     this.spentMinutes = 0,
     this.dueMinutes,
+    this.pinned = true,
+    this.reason,
+    this.sm2CardId,
+    this.deadlineDay,
+    this.deadlineMinutes,
   });
 
   final String id;
@@ -44,10 +49,41 @@ class StudyTask extends Equatable {
   /// موعد التسليم (Due 11:59 PM) — اختياري.
   final int? dueMinutes;
 
+  /// المهام اليدوية مثبتة. كتل الذكاء `false` ووحدها اللي تنعاد جدولتها.
+  final bool pinned;
+
+  /// سبب اقتراح الذكاء، إن وُجد.
+  final String? reason;
+
+  /// بطاقة المراجعة المتباعدة المرتبطة بالكتلة.
+  final String? sm2CardId;
+
+  /// آخر يوم مسموح لإنهاء المهمة. إذا فاضي، اليوم المجدول نفسه.
+  final DateTime? deadlineDay;
+
+  /// دقيقة الموعد النهائي ضمن [deadlineDate].
+  final int? deadlineMinutes;
+
   int get endMinutes => startMinutes + durationMin;
+
+  DateTime get deadlineDate => dateOnly(deadlineDay ?? date);
+
+  int get deadlineMinuteOfDay {
+    if (deadlineMinutes != null) return deadlineMinutes!;
+    if (type == TaskType.exam) return startMinutes;
+    if (dueMinutes != null) return dueMinutes!;
+    return 24 * 60;
+  }
 
   /// الوقت اللي بينحسب للمهمة بتقدّم اليوم: المكتملة بتحسب مدتها الكاملة (أو الفعلي إذا أكبر).
   int get studiedMinutes => isDone ? max(durationMin, spentMinutes) : spentMinutes;
+
+  int get remainingMinutes => max(0, durationMin - spentMinutes);
+
+  bool endedAt(DateTime now) {
+    final end = DateTime(date.year, date.month, date.day).add(Duration(minutes: endMinutes));
+    return !end.isAfter(now);
+  }
 
   StudyTask copyWith({
     String? title,
@@ -63,6 +99,15 @@ class StudyTask extends Equatable {
     int? spentMinutes,
     int? dueMinutes,
     bool clearDue = false,
+    bool? pinned,
+    String? reason,
+    bool clearReason = false,
+    String? sm2CardId,
+    bool clearSm2 = false,
+    DateTime? deadlineDay,
+    bool clearDeadlineDay = false,
+    int? deadlineMinutes,
+    bool clearDeadlineMinutes = false,
   }) =>
       StudyTask(
         id: id,
@@ -77,6 +122,11 @@ class StudyTask extends Equatable {
         isDone: isDone ?? this.isDone,
         spentMinutes: spentMinutes ?? this.spentMinutes,
         dueMinutes: clearDue ? null : (dueMinutes ?? this.dueMinutes),
+        pinned: pinned ?? this.pinned,
+        reason: clearReason ? null : (reason ?? this.reason),
+        sm2CardId: clearSm2 ? null : (sm2CardId ?? this.sm2CardId),
+        deadlineDay: clearDeadlineDay ? null : (deadlineDay ?? this.deadlineDay),
+        deadlineMinutes: clearDeadlineMinutes ? null : (deadlineMinutes ?? this.deadlineMinutes),
       );
 
   Map<String, dynamic> toJson() => {
@@ -92,6 +142,11 @@ class StudyTask extends Equatable {
         'isDone': isDone,
         'spentMinutes': spentMinutes,
         'dueMinutes': dueMinutes,
+        'pinned': pinned,
+        'reason': reason,
+        'sm2CardId': sm2CardId,
+        'deadlineDay': deadlineDay == null ? null : dayKey(deadlineDay!),
+        'deadlineMinutes': deadlineMinutes,
       };
 
   factory StudyTask.fromJson(Map<String, dynamic> json) => StudyTask(
@@ -110,6 +165,11 @@ class StudyTask extends Equatable {
         isDone: json['isDone'] == true,
         spentMinutes: (json['spentMinutes'] as num?)?.toInt() ?? 0,
         dueMinutes: (json['dueMinutes'] as num?)?.toInt(),
+        pinned: json['pinned'] as bool? ?? true,
+        reason: json['reason'] as String?,
+        sm2CardId: json['sm2CardId'] as String?,
+        deadlineDay: json['deadlineDay'] == null ? null : parseDayKey(json['deadlineDay'] as String),
+        deadlineMinutes: (json['deadlineMinutes'] as num?)?.toInt(),
       );
 
   @override
@@ -126,5 +186,10 @@ class StudyTask extends Equatable {
         isDone,
         spentMinutes,
         dueMinutes,
+        pinned,
+        reason,
+        sm2CardId,
+        deadlineDay,
+        deadlineMinutes,
       ];
 }

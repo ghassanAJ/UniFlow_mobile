@@ -57,7 +57,9 @@ class ScheduledTaskCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8.r),
                       ),
                       child: Text(
-                        task.spentMinutes > 0 ? '${task.spentMinutes} min done' : 'Scheduled',
+                        !task.pinned
+                            ? 'Suggested'
+                            : (task.spentMinutes > 0 ? '${task.spentMinutes} min done' : 'Scheduled'),
                         style: AppTextStyles.s12w400.copyWith(
                           fontSize: 9.5.sp,
                           fontWeight: FontWeight.w600,

@@ -10,4 +10,5 @@ abstract final class AppRoutes {
   static const quiz = '/quiz';
   static const chapterDetails = '/chapters/details';
   static const profile = '/profile';
+  static const planner = '/planner';
 }
