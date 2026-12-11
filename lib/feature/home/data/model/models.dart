@@ -17,10 +17,12 @@ class ActiveCourse {
 }
 
 class Course {
+  final int id;
   final String title, category, faculty, imageUrl, price;
   final double rating;
 
   const Course({
+    required this.id,
     required this.title,
     required this.category,
     required this.faculty,

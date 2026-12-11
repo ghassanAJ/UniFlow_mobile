@@ -78,10 +78,9 @@ class CourseAboutTab extends StatelessWidget {
 
     return CustomScrollView(
       key: const PageStorageKey('course-about'),
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
       slivers: [
-        SliverOverlapInjector(
-          handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
-        ),
         SliverPadding(
           padding: padding,
           sliver: SliverList.builder(
@@ -227,11 +226,7 @@ class _BulletRow extends StatelessWidget {
         ),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
-          child: DsText(
-            text,
-            role: DsTextRole.body,
-            color: colors.textPrimary,
-          ),
+          child: DsText(text, role: DsTextRole.body, color: colors.textPrimary),
         ),
       ],
     );

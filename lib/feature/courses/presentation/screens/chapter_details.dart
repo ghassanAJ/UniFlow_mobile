@@ -1,9 +1,20 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:uniflow/core/color/app_colors.dart';
+import 'package:uniflow/core/di/service_locator.dart';
+import 'package:uniflow/core/network/base_url.dart';
 import 'package:uniflow/core/router/app_routes.dart';
+import 'package:uniflow/feature/courses/data/models/chapter_model_response.dart';
 import 'package:uniflow/feature/courses/data/models/chapter_models.dart';
+import 'package:uniflow/feature/courses/data/source/remote/chapters_remote_data_source.dart';
+import 'package:uniflow/feature/courses/presentation/manager/cubit/chapter_cubit.dart';
+import 'package:uniflow/feature/courses/presentation/manager/state/chapter_state.dart';
+import 'package:uniflow/feature/Video/presentation/pages/video_playing_page.dart';
 import 'package:uniflow/feature/courses/presentation/screens/quiz_screen_args.dart';
 import 'package:uniflow/feature/courses/presentation/widget/chapter/chapter_app_bar.dart';
 import 'package:uniflow/feature/courses/presentation/widget/chapter/chapter_hero_card.dart';
@@ -16,74 +27,197 @@ import 'package:uniflow/feature/courses/presentation/widget/chapter/lesson_tile.
 import 'package:uniflow/feature/courses/presentation/widget/chapter/lessons_header.dart';
 import 'package:uniflow/feature/courses/presentation/widget/chapter/up_next_card.dart';
 
-/// الشاشة: تجمع الـ widgets وتبدّل المحتوى حسب التاب.
 class ChapterOverviewScreen extends StatelessWidget {
-  const ChapterOverviewScreen({super.key, this.bottomSpace = 24});
+  const ChapterOverviewScreen({
+    super.key,
+    required this.courseId,
+    required this.chapterId,
+    this.courseTitle,
+    this.bottomSpace = 24,
+  });
 
+  final int courseId;
+  final int chapterId;
+  final String? courseTitle;
   final double bottomSpace;
-
-  static const _info = ChapterInfo(
-    statusText: 'In Progress • 10:00 EST',
-    courseTitle: 'Course’s Title',
-    progress: .65,
-    title: '01 Chapter - Chapter’s Title',
-    description:
-        'Master the core foundational concepts and hands-on '
-        'exercises in this structured unit.',
-    videosCount: 4,
-    totalMinutes: 126,
-    quizzesCount: 1,
-  );
-
-  static const _quiz = ChapterQuiz(
-    title: 'Chapter Quiz',
-    questions: 5,
-    points: 10,
-    minutes: 15,
-  );
-
-  static const _lessons = <VideoLesson>[
-    VideoLesson(
-      id: '1',
-      part: 1,
-      title: 'Video’s Title',
-      thumbnailUrl: 'https://picsum.photos/seed/lesson1/400/300',
-      minutes: 52,
-      durationLabel: '10:00',
-      watchedPercent: 80,
-      isCurrent: true,
-    ),
-    VideoLesson(
-      id: '2',
-      part: 2,
-      title: 'Video’s Title',
-      thumbnailUrl: 'https://picsum.photos/seed/lesson2/400/300',
-      minutes: 52,
-    ),
-    VideoLesson(
-      id: '3',
-      part: 3,
-      title: 'Video’s Title',
-      thumbnailUrl: 'https://picsum.photos/seed/lesson3/400/300',
-      minutes: 52,
-    ),
-    VideoLesson(
-      id: '4',
-      part: 4,
-      title: 'Video’s Title',
-      thumbnailUrl: 'https://picsum.photos/seed/lesson4/400/300',
-      minutes: 52,
-    ),
-  ];
-
-  static const _files = <LessonFile>[
-    LessonFile(id: 'f1', name: 'Chapter Slides.pdf', size: '2.4 MB'),
-    LessonFile(id: 'f2', name: 'Exercises Sheet.pdf', size: '1.1 MB'),
-    LessonFile(id: 'f3', name: 'Reading Notes.pdf', size: '860 KB'),
-  ];
 
   @override
   Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => ChapterCubit(
+        remoteDataSource: di<ChaptersRemoteDataSource>(),
+      )..getChapters(courseId),
+      child: _ChapterOverviewView(
+        courseId: courseId,
+        chapterId: chapterId,
+        courseTitle: courseTitle,
+        bottomSpace: bottomSpace,
+      ),
+    );
+  }
+}
+
+class _ChapterOverviewView extends StatelessWidget {
+  const _ChapterOverviewView({
+    required this.courseId,
+    required this.chapterId,
+    required this.courseTitle,
+    required this.bottomSpace,
+  });
+
+  final int courseId;
+  final int chapterId;
+  final String? courseTitle;
+  final double bottomSpace;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<ChapterCubit, ChapterState>(
+      builder: (context, state) {
+        return state.when(
+          initial: () => const _ChapterLoadingScaffold(),
+          loading: () => const _ChapterLoadingScaffold(),
+          error: (message) => Scaffold(
+            backgroundColor: AppColors.backgroundPrimary,
+            appBar: ChapterAppBar(onMore: () {}, onProfile: () {}),
+            body: Center(
+              child: Padding(
+                padding: EdgeInsets.all(24.r),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 14.sp,
+                        color: AppColors.textGrey,
+                      ),
+                    ),
+                    SizedBox(height: 12.h),
+                    TextButton(
+                      onPressed: () =>
+                          context.read<ChapterCubit>().getChapters(courseId),
+                      child: const Text('Try again'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          success: (chapters) {
+            final index = chapters.indexWhere((c) => c.id == chapterId);
+            if (index < 0) {
+              return Scaffold(
+                backgroundColor: AppColors.backgroundPrimary,
+                appBar: ChapterAppBar(onMore: () {}, onProfile: () {}),
+                body: const Center(child: Text('Chapter not found')),
+              );
+            }
+
+            final chapter = chapters[index];
+            final next =
+                index + 1 < chapters.length ? chapters[index + 1] : null;
+
+            return _ChapterContent(
+              chapter: chapter,
+              nextChapter: next,
+              courseId: courseId,
+              courseTitle: courseTitle ?? 'Course',
+              bottomSpace: bottomSpace,
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _ChapterLoadingScaffold extends StatelessWidget {
+  const _ChapterLoadingScaffold();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.backgroundPrimary,
+      appBar: ChapterAppBar(onMore: () {}, onProfile: () {}),
+      body: const Center(child: CircularProgressIndicator()),
+    );
+  }
+}
+
+class _ChapterContent extends StatelessWidget {
+  const _ChapterContent({
+    required this.chapter,
+    required this.nextChapter,
+    required this.courseId,
+    required this.courseTitle,
+    required this.bottomSpace,
+  });
+
+  final ChapterModelResponse chapter;
+  final ChapterModelResponse? nextChapter;
+  final int courseId;
+  final String courseTitle;
+  final double bottomSpace;
+
+  @override
+  Widget build(BuildContext context) {
+    final order = chapter.sortOrder ?? chapter.id;
+    final totalMinutes = chapter.videos.fold<int>(
+      0,
+      (sum, v) => sum + (v.durationMinutes ?? 0),
+    );
+    final info = ChapterInfo(
+      statusText: 'Chapter $order',
+      courseTitle: courseTitle,
+      progress: 0,
+      title: '${order.toString().padLeft(2, '0')} Chapter - ${chapter.title}',
+      description: chapter.description?.trim().isNotEmpty == true
+          ? chapter.description!.trim()
+          : 'No description available.',
+      videosCount: chapter.videos.length,
+      totalMinutes: totalMinutes,
+      quizzesCount: chapter.quiz == null ? 0 : 1,
+    );
+
+    final quizModel = chapter.quiz;
+    final quiz = quizModel == null
+        ? null
+        : ChapterQuiz(
+            title: quizModel.title,
+            questions: quizModel.questionsCount ?? 0,
+            points: quizModel.fullMark ?? 0,
+            minutes: quizModel.durationMinutes ?? 0,
+          );
+
+    final lessons = [
+      for (var i = 0; i < chapter.videos.length; i++)
+        VideoLesson(
+          id: '${chapter.videos[i].id}',
+          part: i + 1,
+          title: chapter.videos[i].title?.trim().isNotEmpty == true
+              ? chapter.videos[i].title!.trim()
+              : 'Video ${i + 1}',
+          thumbnailUrl:
+              'https://picsum.photos/seed/chapter${chapter.id}v${chapter.videos[i].id}/400/300',
+          minutes: chapter.videos[i].durationMinutes ?? 0,
+          durationLabel: _formatMinutes(chapter.videos[i].durationMinutes),
+          isCurrent: i == 0,
+          url: BaseUrl.resolveMediaUrl(chapter.videos[i].url),
+        ),
+    ];
+
+    final files = [
+      for (final file in chapter.files)
+        LessonFile(
+          id: '${file.id}',
+          name: file.title,
+          size: file.type?.toUpperCase() ?? '',
+          url: BaseUrl.resolveMediaUrl(file.url),
+        ),
+    ];
+
     return DefaultTabController(
       length: 2,
       child: Scaffold(
@@ -97,35 +231,38 @@ class ChapterOverviewScreen extends StatelessWidget {
                 child: Column(
                   children: [
                     ChapterStatusRow(
-                      statusText: _info.statusText,
-                      courseTitle: _info.courseTitle,
+                      statusText: info.statusText,
+                      courseTitle: info.courseTitle,
                     ),
                     SizedBox(height: 12.h),
-                    const ChapterHeroCard(info: _info),
-                    SizedBox(height: 16.h),
-                    ChapterQuizCard(
-                      quiz: _quiz,
-                      onStart: () => context.push(
-                        AppRoutes.quiz,
-                        extra: const QuizScreenArgs(
-                          studentId: 's1',
-                          topic: 'Chapter 1',
-                          numQuestions: 5,
+                    ChapterHeroCard(info: info),
+                    if (quiz != null) ...[
+                      SizedBox(height: 16.h),
+                      ChapterQuizCard(
+                        quiz: quiz,
+                        onStart: () => context.push(
+                          AppRoutes.quiz,
+                          extra: QuizScreenArgs(
+                            studentId: 's1',
+                            topic: chapter.title,
+                            numQuestions:
+                                quiz.questions > 0 ? quiz.questions : 5,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                     SizedBox(height: 18.h),
                     GlassTabSwitcher(
                       items: [
                         GlassTabItem(
                           'Videos',
                           Icons.play_circle_outline_rounded,
-                          count: _lessons.length,
+                          count: lessons.length,
                         ),
                         GlassTabItem(
                           'Files',
                           Icons.insert_drive_file_outlined,
-                          count: _files.length,
+                          count: files.length,
                         ),
                       ],
                     ),
@@ -134,22 +271,119 @@ class ChapterOverviewScreen extends StatelessWidget {
                 ),
               ),
             ),
-            const _TabContent(lessons: _lessons, files: _files),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(16.w, 4.h, 16.w, bottomSpace.h),
-                child: UpNextCard(
-                  title: 'Up Next: Chapter 02',
-                  subtitle: 'Complete remaining quiz to unlock.',
-                  onTap: () {},
+            _TabContent(lessons: lessons, files: files),
+            if (nextChapter case final next?)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(16.w, 4.h, 16.w, bottomSpace.h),
+                  child: UpNextCard(
+                    title: 'Up Next: ${next.title}',
+                    subtitle: 'Continue to the next chapter.',
+                    onTap: () => context.push(
+                      AppRoutes.chapterDetailsPath(courseId, next.id),
+                      extra: courseTitle,
+                    ),
+                  ),
                 ),
-              ),
-            ),
+              )
+            else
+              SliverToBoxAdapter(child: SizedBox(height: bottomSpace.h)),
           ],
         ),
       ),
     );
   }
+
+  static String _formatMinutes(int? minutes) {
+    if (minutes == null || minutes <= 0) return '';
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    if (h <= 0) return '${m.toString().padLeft(2, '0')}:00';
+    return '$h:${m.toString().padLeft(2, '0')}:00';
+  }
+}
+
+Future<void> _openLessonFile(BuildContext context, LessonFile file) async {
+  final raw = file.url?.trim() ?? '';
+  if (raw.isEmpty) {
+    _showFileMessage(context, 'File link is unavailable');
+    return;
+  }
+
+  final uri = Uri.tryParse(raw);
+  if (uri == null || !(uri.isScheme('http') || uri.isScheme('https'))) {
+    _showFileMessage(context, 'Invalid file link');
+    return;
+  }
+
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const Center(
+      child: Card(
+        child: Padding(
+          padding: EdgeInsets.all(20),
+          child: CircularProgressIndicator(),
+        ),
+      ),
+    ),
+  );
+
+  try {
+    final dir = await getTemporaryDirectory();
+    final ext = _fileExtension(raw, file.size);
+    final safeName = file.name
+        .trim()
+        .replaceAll(RegExp(r'[^\w\.\-ء-ي]+', unicode: true), '_');
+    final path = '${dir.path}/chapter_file_${file.id}_$safeName$ext';
+
+    await Dio().download(raw, path);
+
+    if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+
+    final result = await OpenFilex.open(path);
+    if (result.type != ResultType.done && context.mounted) {
+      _showFileMessage(
+        context,
+        result.message.isNotEmpty ? result.message : 'Could not open file',
+      );
+    }
+  } catch (_) {
+    if (context.mounted) {
+      Navigator.of(context, rootNavigator: true).pop();
+      _showFileMessage(context, 'Could not download file');
+    }
+  }
+}
+
+String _fileExtension(String url, String typeHint) {
+  final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
+  final dot = path.lastIndexOf('.');
+  if (dot != -1 && dot < path.length - 1) {
+    final ext = path.substring(dot);
+    if (RegExp(r'^\.[a-z0-9]{1,5}$').hasMatch(ext)) return ext;
+  }
+  final hint = typeHint.trim().toLowerCase();
+  if (hint.isNotEmpty && !hint.contains(' ')) return '.$hint';
+  return '.pdf';
+}
+
+void _openLessonVideo(BuildContext context, VideoLesson lesson) {
+  final raw = lesson.url?.trim() ?? '';
+  if (raw.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Video link is unavailable')),
+    );
+    return;
+  }
+  context.push(
+    AppRoutes.videoPlayer,
+    extra: VideoPlayArgs(title: lesson.title, url: raw),
+  );
+}
+
+void _showFileMessage(BuildContext context, String message) {
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 }
 
 class _TabContent extends StatelessWidget {
@@ -175,30 +409,55 @@ class _TabContent extends StatelessWidget {
                 padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 12.h),
                 child: LessonsHeader(
                   title: isVideos ? 'Chapter Video Lessons' : 'Chapter Files',
-                  trailing: 'All available',
+                  trailing: count == 0 ? 'Empty' : 'All available',
                 ),
               ),
             ),
-            SliverPadding(
-              padding: EdgeInsets.symmetric(horizontal: 16.w),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate((context, i) {
-                  final Widget item;
-                  if (isVideos) {
-                    final l = lessons[i];
-                    item = l.isCurrent
-                        ? CurrentLessonCard(lesson: l, onPlay: () {})
-                        : LessonTile(lesson: l, onPlay: () {});
-                  } else {
-                    item = LessonFileTile(file: files[i], onTap: () {});
-                  }
-                  return Padding(
-                    padding: EdgeInsets.only(bottom: 12.h),
-                    child: item,
-                  );
-                }, childCount: count),
+            if (count == 0)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 24.h),
+                  child: Text(
+                    isVideos ? 'No videos yet' : 'No files yet',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13.sp,
+                      color: AppColors.textGrey,
+                    ),
+                  ),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: 16.w),
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate((context, i) {
+                    final Widget item;
+                    if (isVideos) {
+                      final l = lessons[i];
+                      item = l.isCurrent
+                          ? CurrentLessonCard(
+                              lesson: l,
+                              onPlay: () => _openLessonVideo(context, l),
+                            )
+                          : LessonTile(
+                              lesson: l,
+                              onPlay: () => _openLessonVideo(context, l),
+                            );
+                    } else {
+                      final file = files[i];
+                      item = LessonFileTile(
+                        file: file,
+                        onTap: () => _openLessonFile(context, file),
+                      );
+                    }
+                    return Padding(
+                      padding: EdgeInsets.only(bottom: 12.h),
+                      child: item,
+                    );
+                  }, childCount: count),
+                ),
               ),
-            ),
           ],
         );
       },

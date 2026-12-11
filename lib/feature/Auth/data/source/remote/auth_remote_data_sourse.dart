@@ -4,7 +4,7 @@ import 'package:uniflow/core/error/failure.dart';
 import 'package:uniflow/core/network/api_general.dart';
 import 'package:uniflow/core/network/api_request.dart';
 import 'package:uniflow/core/network/api_response.dart';
-import 'package:uniflow/core/network/app_url.dart';
+import 'package:uniflow/core/network/base_url.dart';
 import 'package:uniflow/feature/Auth/data/source/remote/auth_remote_data_source_impl.dart';
 
 import '../../model/auth_response_model.dart';
@@ -18,7 +18,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     try {
       var response = await api.post(
         ApiRequest(
-          url: AppUrls.login,
+          url: BaseUrl.login,
           body: {"university_id": universityId, "password": password},
         ),
       );

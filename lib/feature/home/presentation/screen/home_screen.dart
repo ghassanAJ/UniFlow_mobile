@@ -1,8 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uniflow/core/color/app_colors.dart';
 import 'package:uniflow/core/design/app_spacing.dart';
+import 'package:uniflow/core/di/service_locator.dart';
 import 'package:uniflow/core/router/app_routes.dart';
+import 'package:uniflow/feature/courses/data/source/remote/courses_remote_data_source.dart';
+import 'package:uniflow/feature/courses/presentation/manager/cubit/courses_cubit.dart';
+import 'package:uniflow/feature/courses/presentation/manager/state/courses_state.dart';
+import 'package:uniflow/feature/courses/presentation/widget/courses_list_skeleton.dart';
+import 'package:uniflow/feature/home/data/model/home_course_mapper.dart';
 import 'package:uniflow/feature/home/data/remote/mock_data.dart';
 import 'package:uniflow/feature/home/presentation/widget/common/section_header.dart';
 import 'package:uniflow/feature/home/presentation/widget/home/announcement_card.dart';
@@ -12,26 +19,28 @@ import 'package:uniflow/feature/home/presentation/widget/home/course_list.dart';
 import 'package:uniflow/feature/home/presentation/widget/home/home_header.dart';
 import 'package:uniflow/feature/home/presentation/widget/home/promo_banner.dart';
 import 'package:uniflow/feature/home/presentation/widget/home/teacher_list.dart';
-// import '../core/app_colors.dart';
-// import '../data/mock_data.dart';
-// import '../widgets/common/section_header.dart';
-// import '../widgets/home/announcement_card.dart';
-// import '../widgets/home/app_bottom_nav.dart';
-// import '../widgets/home/category_list.dart';
-// import '../widgets/home/continue_learning_card.dart';
-// import '../widgets/home/course_list.dart';
-// import '../widgets/home/home_header.dart';
-// import '../widgets/home/promo_banner.dart';
-// import '../widgets/home/teacher_list.dart';
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) =>
+          CoursesCubit(di<CoursesRemoteDataSource>())..getCourses(),
+      child: const _HomeView(),
+    );
+  }
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeView extends StatefulWidget {
+  const _HomeView();
+
+  @override
+  State<_HomeView> createState() => _HomeViewState();
+}
+
+class _HomeViewState extends State<_HomeView> {
   int _categoryIndex = 0;
 
   static const _pad = EdgeInsets.symmetric(horizontal: 20);
@@ -76,7 +85,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                     child: Row(
                       children: [
-                        Icon(Icons.auto_awesome_rounded, color: AppColors.primaryDark),
+                        Icon(
+                          Icons.auto_awesome_rounded,
+                          color: AppColors.primaryDark,
+                        ),
                         SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -93,12 +105,18 @@ class _HomeScreenState extends State<HomeScreen> {
                               SizedBox(height: 2),
                               Text(
                                 'Your study schedule, saved on this device',
-                                style: TextStyle(color: AppColors.textGrey, fontSize: 12),
+                                style: TextStyle(
+                                  color: AppColors.textGrey,
+                                  fontSize: 12,
+                                ),
                               ),
                             ],
                           ),
                         ),
-                        Icon(Icons.chevron_right_rounded, color: AppColors.textGrey),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppColors.textGrey,
+                        ),
                       ],
                     ),
                   ),
@@ -117,10 +135,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             _gap,
-            // const Padding(
-            //   padding: _pad,
-            //   child: widget(child: SectionHeader(title: 'Category', actionLabel: 'See all')),
-            // ),
             _smallGap,
             CategoryList(
               categories: MockData.categories,
@@ -138,7 +152,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             _smallGap,
-            const CourseList(courses: MockData.courses),
+            const _HomeCoursesSection(),
             _gap,
             Padding(
               padding: _pad,
@@ -149,11 +163,12 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             _smallGap,
-             Padding(
+            Padding(
               padding: _pad,
-              child: TeacherList(teachers: MockData.teachers,onTeacherTap: (value) {
-                context.push(AppRoutes.teacherDetails);
-              },),
+              child: TeacherList(
+                teachers: MockData.teachers,
+                onTeacherTap: (_) => context.push(AppRoutes.teachers),
+              ),
             ),
             _gap,
             const Padding(
@@ -173,6 +188,64 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _HomeCoursesSection extends StatelessWidget {
+  const _HomeCoursesSection();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<CoursesCubit, CoursesState>(
+      builder: (context, state) {
+        return switch (state.status) {
+          CoursesStatus.initial ||
+          CoursesStatus.loading =>
+            const HomeCoursesSkeleton(),
+          CoursesStatus.failure => SizedBox(
+              height: 120,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        state.error ?? 'Failed to load courses',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: AppColors.textGrey,
+                          fontSize: 13,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () =>
+                            context.read<CoursesCubit>().getCourses(),
+                        child: const Text('Try again'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          CoursesStatus.success when state.courses.isEmpty => const SizedBox(
+              height: 80,
+              child: Center(
+                child: Text(
+                  'No courses yet',
+                  style: TextStyle(color: AppColors.textGrey),
+                ),
+              ),
+            ),
+          CoursesStatus.success => CourseList(
+              courses: state.courses.map((c) => c.toHomeCourse()).toList(),
+              onCourseTap: (course) => context.push(
+                '/courses/details/${course.id}',
+              ),
+            ),
+        };
+      },
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:uniflow/core/app/manager/app_cubit.dart';
 import 'package:uniflow/core/router/app_routes.dart';
 import 'package:uniflow/feature/Auth/presentation/screens/create_account_screen.dart';
 import 'package:uniflow/feature/Auth/presentation/screens/sign_up_page.dart';
+import 'package:uniflow/feature/Video/presentation/pages/video_playing_page.dart';
 import 'package:uniflow/feature/courses/presentation/screens/chapter_details.dart';
 import 'package:uniflow/feature/courses/presentation/screens/course_datails.dart';
 import 'package:uniflow/feature/courses/presentation/screens/courses_screen.dart';
@@ -68,7 +69,10 @@ GoRouter buildRouter(AppCubit appCubit) => GoRouter(
     GoRoute(
       path: AppRoutes.courseDetails,
       name: 'course-details',
-      builder: (context, state) => const CourseDatailScreen(),
+      builder: (context, state) {
+        final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
+        return CourseDatailScreen(courseId: id);
+      },
     ),
     GoRoute(
       path: AppRoutes.teachers,
@@ -78,7 +82,10 @@ GoRouter buildRouter(AppCubit appCubit) => GoRouter(
     GoRoute(
       path: AppRoutes.teacherDetails,
       name: 'teacher-details',
-      builder: (context, state) => const TeacherProfileScreen(),
+      builder: (context, state) {
+        final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
+        return TeacherProfileScreen(teacherId: id);
+      },
     ),
     GoRoute(
       path: AppRoutes.quiz,
@@ -102,9 +109,31 @@ GoRouter buildRouter(AppCubit appCubit) => GoRouter(
       builder: (context, state) => const ProfileScreen(),
     ),
     GoRoute(
+      path: AppRoutes.videoPlayer,
+      name: 'video-player',
+      builder: (context, state) {
+        final extra = state.extra;
+        final args = extra is VideoPlayArgs
+            ? extra
+            : const VideoPlayArgs(title: 'Video', url: '');
+        return VideoPlayingPage(args: args);
+      },
+    ),
+    GoRoute(
       path: AppRoutes.chapterDetails,
       name: 'chapter-details',
-      builder: (context, state) => const ChapterOverviewScreen(),
+      builder: (context, state) {
+        final courseId =
+            int.tryParse(state.pathParameters['courseId'] ?? '') ?? 0;
+        final chapterId =
+            int.tryParse(state.pathParameters['chapterId'] ?? '') ?? 0;
+        final courseTitle = state.extra is String ? state.extra as String : null;
+        return ChapterOverviewScreen(
+          courseId: courseId,
+          chapterId: chapterId,
+          courseTitle: courseTitle,
+        );
+      },
     ),
   ],
   errorBuilder: (context, state) =>

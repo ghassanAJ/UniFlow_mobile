@@ -47,6 +47,7 @@ class VideoLesson {
   final String durationLabel; // 10:00
   final int? watchedPercent; // null = لم يبدأ
   final bool isCurrent;
+  final String? url;
 
   const VideoLesson({
     required this.id,
@@ -57,6 +58,7 @@ class VideoLesson {
     this.durationLabel = '',
     this.watchedPercent,
     this.isCurrent = false,
+    this.url,
   });
 }
 
@@ -64,6 +66,12 @@ class LessonFile {
   final String id;
   final String name;
   final String size;
+  final String? url;
 
-  const LessonFile({required this.id, required this.name, required this.size});
+  const LessonFile({
+    required this.id,
+    required this.name,
+    required this.size,
+    this.url,
+  });
 }

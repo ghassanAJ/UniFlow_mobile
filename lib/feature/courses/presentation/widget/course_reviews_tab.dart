@@ -52,10 +52,9 @@ class CourseReviewsTab extends StatelessWidget {
 
     return CustomScrollView(
       key: const PageStorageKey('course-reviews'),
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
       slivers: [
-        SliverOverlapInjector(
-          handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
-        ),
         SliverPadding(
           padding: padding,
           sliver: SliverList.builder(

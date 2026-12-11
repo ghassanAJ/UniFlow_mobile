@@ -14,7 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AuthState {
 
- AuthResponseModel get dataUser; String? get error; bool? get isLoadingAuth;
+ AuthResponseModel get dataUser; String? get error; bool get isLoadingAuth;
 /// Create a copy of AuthState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -45,7 +45,7 @@ abstract mixin class $AuthStateCopyWith<$Res>  {
   factory $AuthStateCopyWith(AuthState value, $Res Function(AuthState) _then) = _$AuthStateCopyWithImpl;
 @useResult
 $Res call({
- AuthResponseModel dataUser, String? error, bool? isLoadingAuth
+ AuthResponseModel dataUser, String? error, bool isLoadingAuth
 });
 
 
@@ -62,12 +62,12 @@ class _$AuthStateCopyWithImpl<$Res>
 
 /// Create a copy of AuthState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? dataUser = null,Object? error = freezed,Object? isLoadingAuth = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? dataUser = null,Object? error = freezed,Object? isLoadingAuth = null,}) {
   return _then(_self.copyWith(
 dataUser: null == dataUser ? _self.dataUser : dataUser // ignore: cast_nullable_to_non_nullable
 as AuthResponseModel,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as String?,isLoadingAuth: freezed == isLoadingAuth ? _self.isLoadingAuth : isLoadingAuth // ignore: cast_nullable_to_non_nullable
-as bool?,
+as String?,isLoadingAuth: null == isLoadingAuth ? _self.isLoadingAuth : isLoadingAuth // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 /// Create a copy of AuthState
@@ -161,7 +161,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( AuthResponseModel dataUser,  String? error,  bool? isLoadingAuth)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( AuthResponseModel dataUser,  String? error,  bool isLoadingAuth)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AuthState() when $default != null:
 return $default(_that.dataUser,_that.error,_that.isLoadingAuth);case _:
@@ -182,7 +182,7 @@ return $default(_that.dataUser,_that.error,_that.isLoadingAuth);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( AuthResponseModel dataUser,  String? error,  bool? isLoadingAuth)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( AuthResponseModel dataUser,  String? error,  bool isLoadingAuth)  $default,) {final _that = this;
 switch (_that) {
 case _AuthState():
 return $default(_that.dataUser,_that.error,_that.isLoadingAuth);case _:
@@ -202,7 +202,7 @@ return $default(_that.dataUser,_that.error,_that.isLoadingAuth);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( AuthResponseModel dataUser,  String? error,  bool? isLoadingAuth)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( AuthResponseModel dataUser,  String? error,  bool isLoadingAuth)?  $default,) {final _that = this;
 switch (_that) {
 case _AuthState() when $default != null:
 return $default(_that.dataUser,_that.error,_that.isLoadingAuth);case _:
@@ -217,12 +217,12 @@ return $default(_that.dataUser,_that.error,_that.isLoadingAuth);case _:
 
 
 class _AuthState implements AuthState {
-   _AuthState({required this.dataUser, this.error, this.isLoadingAuth});
+   _AuthState({required this.dataUser, this.error, this.isLoadingAuth = false});
   
 
 @override final  AuthResponseModel dataUser;
 @override final  String? error;
-@override final  bool? isLoadingAuth;
+@override@JsonKey() final  bool isLoadingAuth;
 
 /// Create a copy of AuthState
 /// with the given fields replaced by the non-null parameter values.
@@ -254,7 +254,7 @@ abstract mixin class _$AuthStateCopyWith<$Res> implements $AuthStateCopyWith<$Re
   factory _$AuthStateCopyWith(_AuthState value, $Res Function(_AuthState) _then) = __$AuthStateCopyWithImpl;
 @override @useResult
 $Res call({
- AuthResponseModel dataUser, String? error, bool? isLoadingAuth
+ AuthResponseModel dataUser, String? error, bool isLoadingAuth
 });
 
 
@@ -271,12 +271,12 @@ class __$AuthStateCopyWithImpl<$Res>
 
 /// Create a copy of AuthState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? dataUser = null,Object? error = freezed,Object? isLoadingAuth = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? dataUser = null,Object? error = freezed,Object? isLoadingAuth = null,}) {
   return _then(_AuthState(
 dataUser: null == dataUser ? _self.dataUser : dataUser // ignore: cast_nullable_to_non_nullable
 as AuthResponseModel,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as String?,isLoadingAuth: freezed == isLoadingAuth ? _self.isLoadingAuth : isLoadingAuth // ignore: cast_nullable_to_non_nullable
-as bool?,
+as String?,isLoadingAuth: null == isLoadingAuth ? _self.isLoadingAuth : isLoadingAuth // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

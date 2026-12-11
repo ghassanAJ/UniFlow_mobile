@@ -3,9 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:uniflow/core/color/app_colors.dart';
+import 'package:uniflow/core/di/service_locator.dart';
 
-import '../../data/datasources/chat_remote_data_source.dart';
-import '../../data/datasources/quiz_remote_data_source.dart';
 import '../../data/models/chat_source.dart';
 import '../../data/models/quick_action.dart';
 import '../../data/repositories/chat_repository.dart';
@@ -18,10 +17,7 @@ import '../widget/chat_message_list.dart';
 import '../widget/course_filter_sheet.dart';
 import '../widget/quick_actions_bar.dart';
 
-/// شاشة محادثة الطالب مع الـ AI.
-///
-/// بتربط فقط API السؤال عبر Dio. إذا في `ChatRepository` فوقها بيستخدمه،
-/// وإلا بينشئ `ChatRepositoryImpl` + `ChatRemoteDataSource` تلقائياً.
+/// شاشة محادثة الطالب مع الـ AI — Repository من service locator.
 class ChatScreen extends StatelessWidget {
   const ChatScreen({
     super.key,
@@ -46,11 +42,9 @@ class ChatScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final existing = _maybeRepo(context);
-
-    final body = BlocProvider(
-      create: (ctx) => ChatCubit(
-        repository: existing ?? ctx.read<ChatRepository>(),
+    return BlocProvider(
+      create: (_) => ChatCubit(
+        repository: di<ChatRepository>(),
         studentId: studentId,
       )..init(),
       child: _ChatView(
@@ -62,34 +56,6 @@ class ChatScreen extends StatelessWidget {
         onMic: onMic,
       ),
     );
-
-    if (existing != null) return body;
-
-    return RepositoryProvider<ChatRepository>(
-      create: (_) {
-        final client = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 20),
-                sendTimeout: const Duration(seconds: 60),
-                receiveTimeout: const Duration(seconds: 120),
-              ),
-            );
-        return ChatRepositoryImpl(
-          ChatRemoteDataSource(dio: client),
-          QuizRemoteDataSource(dio: client),
-        );
-      },
-      child: body,
-    );
-  }
-
-  ChatRepository? _maybeRepo(BuildContext context) {
-    try {
-      return context.read<ChatRepository>();
-    } catch (_) {
-      return null;
-    }
   }
 }
 

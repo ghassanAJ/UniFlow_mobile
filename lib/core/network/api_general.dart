@@ -1,11 +1,14 @@
 import 'package:dio/dio.dart';
 import 'package:uniflow/core/network/api_request.dart';
 import 'package:uniflow/core/network/api_response.dart';
+import 'package:uniflow/core/network/app_dio.dart';
 
 class API {
   final Dio dio;
 
   API({required this.dio});
+
+  factory API.fromAppDio(AppDio appDio) => API(dio: appDio.dio);
 
   // ------------------- GET -------------------
   Future<ApiResponse> get(ApiRequest apiRequest) async {

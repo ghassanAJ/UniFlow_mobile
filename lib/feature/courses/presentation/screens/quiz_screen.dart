@@ -1012,6 +1012,8 @@ class _QuizError extends StatelessWidget {
             SizedBox(height: 12.h),
             Text(
               message,
+              maxLines: 5,
+              overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: AppTextStyles.s14w400.copyWith(color: AppColors.textGrey),
             ),

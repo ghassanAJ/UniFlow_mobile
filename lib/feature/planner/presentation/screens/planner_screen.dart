@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:uniflow/core/color/app_colors.dart';
+import 'package:uniflow/core/di/service_locator.dart';
 import 'package:uniflow/core/style/app_text_styles.dart';
-// import 'package:uniflow/core/text_style/app_text_styles.dart';
 
 import '../../data/repositories/hive_planner_repository.dart';
 import '../../data/repositories/planner_repository.dart';
@@ -41,8 +41,8 @@ class PlannerScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => PlannerCubit(
-        repository: repository ?? HivePlannerRepository(),
-        aiRepository: aiRepository ?? HivePlannerAiRepository(),
+        repository: repository ?? di<PlannerRepository>(),
+        aiRepository: aiRepository ?? di<PlannerAiRepository>(),
       )..load(),
       child: _PlannerView(
         onFilter: onFilter,

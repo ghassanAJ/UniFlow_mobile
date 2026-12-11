@@ -2,9 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:uniflow/core/design/design_system.dart';
 
-/// Segmented tab bar for course details, styled with design-system tokens.
+/// Segmented tabs — يغيّر المحتوى عبر [onChanged] (مش مسؤول عن رسم قائمة الـ chapters).
 class CourseDetailsTabs extends StatelessWidget {
-  const CourseDetailsTabs({super.key});
+  const CourseDetailsTabs({
+    super.key,
+    required this.index,
+    required this.onChanged,
+    this.labels = const ['Chapter', 'About', 'Reviews'],
+  });
+
+  final int index;
+  final ValueChanged<int> onChanged;
+  final List<String> labels;
 
   @override
   Widget build(BuildContext context) {
@@ -24,33 +33,55 @@ class CourseDetailsTabs extends StatelessWidget {
         ),
         child: Padding(
           padding: EdgeInsets.all(AppSpacing.xs.r),
-          child: TabBar(
-            dividerColor: Colors.transparent,
-            indicatorSize: TabBarIndicatorSize.tab,
-            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-            labelColor: colors.onPrimary,
-            unselectedLabelColor: colors.textSecondary,
-            labelStyle: context.ds.typography.label.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-            unselectedLabelStyle: context.ds.typography.label,
-            labelPadding: EdgeInsets.zero,
-            indicator: BoxDecoration(
-              color: colors.primary,
-              borderRadius: BorderRadius.circular(AppSpacing.radiusMd.r),
-              boxShadow: [
-                BoxShadow(
-                  color: colors.primary.withValues(alpha: 0.28),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
+          child: Row(
+            children: [
+              for (var i = 0; i < labels.length; i++)
+                Expanded(
+                  child: _TabChip(
+                    label: labels[i],
+                    selected: index == i,
+                    onTap: () => onChanged(i),
+                  ),
                 ),
-              ],
-            ),
-            tabs: [
-              Tab(height: 40.h, text: 'Chapter'),
-              Tab(height: 40.h, text: 'About'),
-              Tab(height: 40.h, text: 'Reviews'),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TabChip extends StatelessWidget {
+  const _TabChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.ds.colors;
+
+    return Material(
+      color: selected ? colors.primary : Colors.transparent,
+      borderRadius: BorderRadius.circular(AppSpacing.radiusMd.r),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd.r),
+        child: SizedBox(
+          height: 40.h,
+          child: Center(
+            child: Text(
+              label,
+              style: context.ds.typography.label.copyWith(
+                fontWeight: FontWeight.w700,
+                color: selected ? colors.onPrimary : colors.textSecondary,
+              ),
+            ),
           ),
         ),
       ),

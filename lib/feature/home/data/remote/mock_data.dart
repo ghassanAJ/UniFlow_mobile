@@ -23,6 +23,7 @@ class MockData {
 
   static const courses = [
     Course(
+      id: 1,
       title: 'Modern Parametric Studio & BIM Theory',
       category: 'ARCHITECTURE',
       faculty: 'Faculty of Fine Arts',
@@ -31,6 +32,7 @@ class MockData {
       rating: 4.9,
     ),
     Course(
+      id: 2,
       title: 'Clinical Endodontics & Dental Anatomy',
       category: 'DENTISTRY',
       faculty: 'University Medical Center',
@@ -39,6 +41,7 @@ class MockData {
       rating: 4.8,
     ),
     Course(
+      id: 3,
       title: 'Clinical Endodontics & Dental Anatomy',
       category: 'DENTISTRY',
       faculty: 'University Medical Center',
@@ -47,6 +50,7 @@ class MockData {
       rating: 4.8,
     ),
     Course(
+      id: 4,
       title: 'Clinical Endodontics & Dental Anatomy',
       category: 'DENTISTRY',
       faculty: 'University Medical Center',

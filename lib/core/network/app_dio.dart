@@ -2,7 +2,7 @@ import 'dart:developer';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:uniflow/core/network/app_url.dart';
+import 'package:uniflow/core/network/base_url.dart';
 import 'package:uniflow/core/services/token/token_service.dart';
 
 class AppDio {
@@ -124,7 +124,7 @@ class AppDio {
 
     try {
       final response = await _dio.post(
-        AppUrls.refreashToken,
+        BaseUrl.refresh,
         data: {'refresh': refreshToken},
       );
 

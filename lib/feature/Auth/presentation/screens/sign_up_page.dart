@@ -1,14 +1,11 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uniflow/core/app/manager/app_cubit.dart';
 import 'package:uniflow/core/color/app_colors.dart';
-import 'package:uniflow/core/network/api_general.dart';
-import 'package:uniflow/core/network/app_dio.dart';
+import 'package:uniflow/core/di/service_locator.dart';
 import 'package:uniflow/core/router/app_routes.dart';
 import 'package:uniflow/feature/Auth/data/source/remote/auth_remote_data_source_impl.dart';
-import 'package:uniflow/feature/Auth/data/source/remote/auth_remote_data_sourse.dart';
 import 'package:uniflow/feature/Auth/presentation/manager/cubit/auth_cubit.dart';
 import 'package:uniflow/feature/Auth/presentation/manager/state/auth_state.dart';
 
@@ -66,15 +63,7 @@ class _SignInScreenState extends State<SignInScreen> {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (context) {
-        Dio dio;
-        try {
-          dio = context.read<AppDio>().dio;
-        } catch (_) {
-          dio = Dio();
-        }
-        return AuthCubit(AuthRemoteDataSourceImpl(api: API(dio: dio)));
-      },
+      create: (_) => AuthCubit(di<AuthRemoteDataSource>()),
       child: Builder(
         builder: (_) {
           return Scaffold(
