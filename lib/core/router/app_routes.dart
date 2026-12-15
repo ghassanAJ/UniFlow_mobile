@@ -13,6 +13,7 @@ abstract final class AppRoutes {
 
   static String chapterDetailsPath(int courseId, int chapterId) =>
       '/courses/$courseId/chapters/$chapterId';
+  static const announcementDetails = '/announcements/details';
   static const profile = '/profile';
   static const planner = '/planner';
 }

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uniflow/core/color/app_colors.dart';
+import 'package:uniflow/core/design/app_skeleton.dart';
 import 'package:uniflow/core/di/service_locator.dart';
 import 'package:uniflow/core/network/base_url.dart';
 import 'package:uniflow/core/router/app_routes.dart';
@@ -141,10 +142,63 @@ class _ChapterLoadingScaffold extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.backgroundPrimary,
       appBar: ChapterAppBar(onMore: () {}, onProfile: () {}),
-      body: const Center(child: CircularProgressIndicator()),
+      body: AppSkeletonizer(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 24.h),
+          children: [
+            const ChapterStatusRow(
+              statusText: 'Chapter 01',
+              courseTitle: 'Course title',
+            ),
+            SizedBox(height: 12.h),
+            const ChapterHeroCard(
+              info: ChapterInfo(
+                statusText: 'Chapter 01',
+                courseTitle: 'Course title',
+                progress: 0.4,
+                title: '01 Chapter - Chapter title',
+                description: 'Chapter description placeholder text.',
+                videosCount: 3,
+                totalMinutes: 40,
+                quizzesCount: 1,
+              ),
+            ),
+            SizedBox(height: 16.h),
+            ChapterQuizCard(
+              quiz: const ChapterQuiz(
+                title: 'Chapter Quiz',
+                questions: 10,
+                points: 20,
+                minutes: 15,
+              ),
+              onStart: () {},
+            ),
+            SizedBox(height: 18.h),
+            const LessonsHeader(title: 'Chapter Video Lessons', trailing: 'All available'),
+            SizedBox(height: 12.h),
+            CurrentLessonCard(
+              lesson: _skeletonLesson(current: true),
+              onPlay: () {},
+            ),
+            SizedBox(height: 12.h),
+            LessonTile(lesson: _skeletonLesson(), onPlay: () {}),
+          ],
+        ),
+      ),
     );
   }
 }
+
+VideoLesson _skeletonLesson({bool current = false}) => VideoLesson(
+  id: '0',
+  part: 1,
+  title: 'Video title',
+  thumbnailUrl: '',
+  minutes: 12,
+  durationLabel: '12:00',
+  isCurrent: current,
+  watchedPercent: current ? 40 : null,
+);
 
 class _ChapterContent extends StatelessWidget {
   const _ChapterContent({
@@ -320,10 +374,12 @@ Future<void> _openLessonFile(BuildContext context, LessonFile file) async {
     context: context,
     barrierDismissible: false,
     builder: (_) => const Center(
-      child: Card(
-        child: Padding(
-          padding: EdgeInsets.all(20),
-          child: CircularProgressIndicator(),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 24),
+        child: AppSkeletonizer(
+          child: LessonFileTile(
+            file: LessonFile(id: '0', name: 'Chapter file.pdf', size: 'PDF'),
+          ),
         ),
       ),
     ),

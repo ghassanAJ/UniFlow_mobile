@@ -1,5 +1,4 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
-// import 'package:e_learning/core/services/network/network_info_service.dart';
 import 'package:uniflow/core/services/network/network_info_service.dart';
 
 class NetworkInfoServiceImpl implements NetworkInfoService {
@@ -21,7 +20,7 @@ class NetworkInfoServiceImpl implements NetworkInfoService {
   Future<List<ConnectivityResult>> get connectionTypes async {
     return await connectivity.checkConnectivity();
   }
-  
+
   //?--------------------------------------------------------
 
   //* متابعة تغييرات الاتصال بشكل لحظي (ممكن يكون أكثر من نوع بنفس الوقت)

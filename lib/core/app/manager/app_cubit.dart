@@ -49,7 +49,8 @@ class AppCubit extends Cubit<AppState> {
     emit(state.copyWith(user: user));
   }
 
-  /// تسجيل الخروج: مسح التخزين وتصفير الـ state وإزالة التوكن من Dio.
+  /// مسح الجلسة محلياً. طلب POST /logout يتم قبلها من [LogoutCubit].
+  /// مسار 401 يستخدم هذا المسار فقط حتى لا يعيد طلب الخروج.
   Future<void> logout() async {
     await local.clearUserData();
     appDio?.clearTokenFromHeader();

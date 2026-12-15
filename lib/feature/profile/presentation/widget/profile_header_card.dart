@@ -85,7 +85,7 @@ class ProfileHeaderCard extends StatelessWidget {
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _info('profile.university'.tr(), data.university),
+                      _info('profile.university'.tr(),'yarmouk uni'),
                       SizedBox(height: AppSpacing.sm.h),
                       const DsDivider(),
                       SizedBox(height: AppSpacing.sm.h),
@@ -97,7 +97,7 @@ class ProfileHeaderCard extends StatelessWidget {
                       Expanded(
                         child: _info(
                           'profile.university'.tr(),
-                          data.university,
+                          'yarmouk university',
                         ),
                       ),
                       DsDivider(vertical: true, length: 30.h),

@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uniflow/core/color/app_colors.dart';
+import 'package:uniflow/core/design/app_skeleton.dart';
 import 'package:uniflow/core/router/app_routes.dart';
 import 'package:uniflow/core/style/app_text_styles.dart';
 import 'package:uniflow/feature/chat/data/datasources/quiz_remote_data_source.dart';
@@ -871,8 +872,35 @@ class _QuizViewState extends State<_QuizView> {
               ? QuizSubmitBar(onSubmit: () => _submit(context, state))
               : null,
           body: switch (state.status) {
-            QuizStatus.initial || QuizStatus.loading => const Center(
-                child: CircularProgressIndicator(color: AppColors.primary),
+            QuizStatus.initial || QuizStatus.loading => AppSkeletonizer(
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 24.h),
+                  children: [
+                    QuizHeader(
+                      info: const QuizInfo(
+                        moduleLabel: 'Module Assessment',
+                        title: 'Chapter quiz title',
+                        description: 'Quiz description placeholder.',
+                        passingPercent: 60,
+                        duration: Duration(minutes: 15),
+                      ),
+                      questionsCount: 10,
+                      totalPoints: 20,
+                      answered: 0,
+                    ),
+                    SizedBox(height: 16.h),
+                    QuestionCard(
+                      number: 1,
+                      question: const QuizQuestionUi(
+                        id: '0',
+                        title: 'Question title goes here',
+                        options: ['Answer option', 'Answer option', 'Answer option'],
+                      ),
+                      selectedIndex: null,
+                      onSelected: (_) {},
+                    ),
+                  ],
+                ),
               ),
             QuizStatus.error => _QuizError(
                 message: state.errorMessage ?? 'Something went wrong.',

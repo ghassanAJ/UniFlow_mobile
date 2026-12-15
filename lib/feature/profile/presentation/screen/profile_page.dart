@@ -1,7 +1,20 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:go_router/go_router.dart';
+import 'package:uniflow/core/app/manager/app_cubit.dart';
+import 'package:uniflow/core/design/app_skeleton.dart';
 import 'package:uniflow/core/design/design_system.dart';
+import 'package:uniflow/core/di/service_locator.dart';
+import 'package:uniflow/core/router/app_routes.dart';
+import 'package:uniflow/feature/Auth/data/model/user_model.dart';
+import 'package:uniflow/feature/Auth/data/models/me_model_response.dart';
+import 'package:uniflow/feature/Auth/data/source/remote/session_remote_data_source.dart';
+import 'package:uniflow/feature/Auth/presentation/manager/cubit/logout_cubit.dart';
+import 'package:uniflow/feature/Auth/presentation/manager/cubit/logout_state.dart';
+import 'package:uniflow/feature/Auth/presentation/manager/cubit/me_cubit.dart';
+import 'package:uniflow/feature/Auth/presentation/manager/cubit/me_state.dart';
 import 'package:uniflow/feature/profile/data/models/profile_data.dart';
 import 'package:uniflow/feature/profile/presentation/widget/profile_header_card.dart';
 import 'package:uniflow/feature/profile/presentation/widget/profile_standing_card.dart';
@@ -46,11 +59,156 @@ class _ProfileScreenState extends State<ProfileScreen> {
     context.setLocale(Locale(isArabic ? 'en' : 'ar'));
   }
 
+  ProfileData _profileFromMe(MeModelResponse user) {
+    final base = widget.data;
+    return ProfileData(
+      fullName: user.name.isEmpty ? base.fullName : user.name,
+      email: user.email ?? base.email,
+      university: base.university,
+      college: user.college?.name ?? base.college,
+      yearLabel: user.universityId ?? base.yearLabel,
+      badge: user.role ?? base.badge,
+      avatarUrl: base.avatarUrl,
+      semester: base.semester,
+      overallPercent: base.overallPercent,
+      grade: base.grade,
+      standingNote: base.standingNote,
+      quizzesPassed: base.quizzesPassed,
+      quizzesTotal: base.quizzesTotal,
+      quizzesAvgPercent: base.quizzesAvgPercent,
+      videosWatched: base.videosWatched,
+      videosTotal: base.videosTotal,
+      streakDays: base.streakDays,
+      studyHours: base.studyHours,
+      savedCourses: base.savedCourses,
+      downloadsSize: base.downloadsSize,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) =>
+              MeCubit(remoteDataSource: di<SessionRemoteDataSource>())
+                ..getMe(),
+        ),
+        BlocProvider(
+          create: (_) =>
+              LogoutCubit(remoteDataSource: di<SessionRemoteDataSource>()),
+        ),
+      ],
+      child: MultiBlocListener(
+        listeners: [
+          BlocListener<MeCubit, MeState>(
+            listener: (context, state) {
+              state.whenOrNull(
+                success: (user) {
+                  context.read<AppCubit>().updateUser(
+                    UserDataModel(
+                      id: user.id,
+                      name: user.name,
+                      universityId: user.universityId ?? '',
+                      email: user.email ?? '',
+                      role: user.role ?? '',
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+          BlocListener<LogoutCubit, LogoutState>(
+            listener: (context, state) {
+              state.whenOrNull(
+                success: (_) async {
+                  await context.read<AppCubit>().logout();
+                  widget.onLogout?.call();
+                  if (!context.mounted) return;
+                  context.go(AppRoutes.login);
+                },
+                error: (message) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(message)),
+                  );
+                },
+              );
+            },
+          ),
+        ],
+        child: BlocBuilder<MeCubit, MeState>(
+          builder: (context, meState) => _ProfileBody(
+            data: meState.maybeWhen(
+              success: _profileFromMe,
+              orElse: () => widget.data,
+            ),
+            headerLoading: meState.maybeWhen(
+              initial: () => true,
+              loading: () => true,
+              orElse: () => false,
+            ),
+            meError: meState.maybeWhen(
+              error: (message) => message,
+              orElse: () => null,
+            ),
+            onRetryMe: () => context.read<MeCubit>().getMe(),
+            dark: _dark,
+            onDarkChanged: (value) {
+              setState(() => _dark = value);
+              widget.onDarkModeChanged?.call(value);
+            },
+            onToggleLanguage: _toggleLanguage,
+            onEdit: widget.onEdit,
+            onNotifications: widget.onNotifications,
+            onSavedCourses: widget.onSavedCourses,
+            onDownloads: widget.onDownloads,
+            onPrivacy: widget.onPrivacy,
+            onTerms: widget.onTerms,
+            onAbout: widget.onAbout,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileBody extends StatelessWidget {
+  const _ProfileBody({
+    required this.data,
+    required this.headerLoading,
+    required this.meError,
+    required this.onRetryMe,
+    required this.dark,
+    required this.onDarkChanged,
+    required this.onToggleLanguage,
+    this.onEdit,
+    this.onNotifications,
+    this.onSavedCourses,
+    this.onDownloads,
+    this.onPrivacy,
+    this.onTerms,
+    this.onAbout,
+  });
+
+  final ProfileData data;
+  final bool headerLoading;
+  final String? meError;
+  final VoidCallback onRetryMe;
+  final bool dark;
+  final ValueChanged<bool> onDarkChanged;
+  final VoidCallback onToggleLanguage;
+  final VoidCallback? onEdit;
+  final VoidCallback? onNotifications;
+  final VoidCallback? onSavedCourses;
+  final VoidCallback? onDownloads;
+  final VoidCallback? onPrivacy;
+  final VoidCallback? onTerms;
+  final VoidCallback? onAbout;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.ds.colors;
-    final d = widget.data;
-    // `.tr()` doesn't subscribe to locale changes; reading it here does.
+    final d = data;
     context.locale;
 
     final pagePad = context.pagePadding;
@@ -77,7 +235,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     DsIconButton(
                       icon: Icons.notifications_none_rounded,
                       variant: DsIconButtonVariant.ghost,
-                      onPressed: widget.onNotifications,
+                      onPressed: onNotifications,
                     ),
                     SizedBox(width: AppSpacing.sm.w),
                     DsAvatar(
@@ -107,11 +265,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       leading: Icons.edit_outlined,
                       variant: DsButtonVariant.secondary,
                       size: DsButtonSize.sm,
-                      onPressed: widget.onEdit,
+                      onPressed: onEdit,
                     ),
                   ),
                   SizedBox(height: AppSpacing.sm.h),
-                  ProfileHeaderCard(data: d),
+                  if (meError != null) ...[
+                    DsText(
+                      meError!,
+                      role: DsTextRole.caption,
+                      color: colors.accent,
+                    ),
+                    TextButton(
+                      onPressed: onRetryMe,
+                      child: const Text('Try again'),
+                    ),
+                  ],
+                  AppSkeletonizer(
+                    enabled: headerLoading,
+                    child: ProfileHeaderCard(data: d),
+                  ),
                   SizedBox(height: AppSpacing.lg.h),
                   DsSectionHeader(
                     title: 'profile.academicPerformance'.tr(),
@@ -168,7 +340,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         backgroundColor: colors.surfaceMuted,
                         foregroundColor: colors.textSecondary,
                       ),
-                      onTap: widget.onSavedCourses,
+                      onTap: onSavedCourses,
                     ),
                     DsListTile(
                       icon: Icons.download_for_offline_outlined,
@@ -179,7 +351,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         backgroundColor: colors.surfaceMuted,
                         foregroundColor: colors.textSecondary,
                       ),
-                      onTap: widget.onDownloads,
+                      onTap: onDownloads,
                     ),
                   ]),
                   SizedBox(height: AppSpacing.md.h),
@@ -193,21 +365,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         backgroundColor: colors.primarySoft,
                         foregroundColor: colors.accent,
                       ),
-                      onTap: _toggleLanguage,
+                      onTap: onToggleLanguage,
                     ),
                     DsListTile(
                       icon: Icons.nightlight_round_outlined,
                       title: 'profile.colorsMode'.tr(),
-                      subtitle: _dark
+                      subtitle: dark
                           ? 'profile.darkActive'.tr()
                           : 'profile.lightActive'.tr(),
                       showChevron: false,
                       trailing: DsSwitch(
-                        value: _dark,
-                        onChanged: (v) {
-                          setState(() => _dark = v);
-                          widget.onDarkModeChanged?.call(v);
-                        },
+                        value: dark,
+                        onChanged: onDarkChanged,
                       ),
                     ),
                   ]),
@@ -216,28 +385,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     DsListTile(
                       icon: Icons.privacy_tip_outlined,
                       title: 'profile.privacyPolicy'.tr(),
-                      onTap: widget.onPrivacy,
+                      onTap: onPrivacy,
                     ),
                     DsListTile(
                       icon: Icons.description_outlined,
                       title: 'profile.terms'.tr(),
-                      onTap: widget.onTerms,
+                      onTap: onTerms,
                     ),
                     DsListTile(
                       icon: Icons.info_outline_rounded,
                       title: 'profile.aboutUs'.tr(),
-                      onTap: widget.onAbout,
+                      onTap: onAbout,
                     ),
                   ]),
                   SizedBox(height: AppSpacing.lg.h),
-                  DsButton(
-                    label: 'profile.logout'.tr(),
-                    leading: Icons.logout_rounded,
-                    variant: DsButtonVariant.secondary,
-                    size: DsButtonSize.lg,
-                    expanded: true,
-                    foregroundColor: colors.accent,
-                    onPressed: widget.onLogout,
+                  BlocBuilder<LogoutCubit, LogoutState>(
+                    builder: (context, state) {
+                      final loggingOut = state.maybeWhen(
+                        loading: () => true,
+                        orElse: () => false,
+                      );
+                      return DsButton(
+                        label: 'profile.logout'.tr(),
+                        leading: Icons.logout_rounded,
+                        variant: DsButtonVariant.secondary,
+                        size: DsButtonSize.lg,
+                        expanded: true,
+                        foregroundColor: colors.accent,
+                        onPressed: loggingOut
+                            ? null
+                            : () => context.read<LogoutCubit>().logout(),
+                      );
+                    },
                   ),
                   SizedBox(height: AppSpacing.md.h),
                   Center(

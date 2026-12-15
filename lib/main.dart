@@ -5,7 +5,9 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uniflow/core/app/manager/app_cubit.dart';
 import 'package:uniflow/core/di/service_locator.dart';
+import 'package:uniflow/core/network/app_dio.dart';
 import 'package:uniflow/core/router/app_router.dart';
+import 'package:uniflow/core/router/app_routes.dart';
 import 'package:uniflow/core/services/storage/hive_boxes.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:uniflow/core/design/app_skeleton.dart';
@@ -20,6 +22,14 @@ Future<void> main() async {
   final appCubit = di<AppCubit>();
   // نحمّل الجلسة قبل runApp حتى يكون التوكن جاهز بـ Dio من أول طلب.
   await appCubit.loadUser();
+  final router = buildRouter(appCubit);
+
+  // التوكن المحفوظ صار مرفوض من السيرفر → نمسح الجلسة ونرجع لتسجيل الدخول.
+  di<AppDio>().onUnauthorized = () async {
+    if (!appCubit.state.isLoggedIn) return;
+    await appCubit.logout();
+    router.go(AppRoutes.login);
+  };
 
   runApp(
     BlocProvider.value(
@@ -28,7 +38,7 @@ Future<void> main() async {
         supportedLocales: const [Locale('en'), Locale('ar')],
         path: 'assets/translations',
         fallbackLocale: const Locale('en'),
-        child: MyApp(router: buildRouter(appCubit)),
+        child: MyApp(router: router),
       ),
     ),
   );

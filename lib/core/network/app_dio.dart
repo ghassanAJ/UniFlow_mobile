@@ -26,6 +26,10 @@ class AppDio {
   final TokenService? tokenService;
   late final Dio _dio;
 
+  /// بينادى مرة وحدة لما السيرفر يرفض التوكن المحفوظ (401) — لازم تسجيل دخول جديد.
+  Future<void> Function()? onUnauthorized;
+  var _handlingUnauthorized = false;
+
   Dio get dio => _dio;
 
   /// يضيف التوكن لـ Dio (عند فتح التطبيق أو بعد login).
@@ -36,6 +40,7 @@ class AppDio {
     }
     log('Added token to Dio headers', name: 'AppDio');
     _dio.options.headers['Authorization'] = 'Bearer $token';
+    _handlingUnauthorized = false;
   }
 
   /// يشيل التوكن (عند logout أو ما في جلسة).
@@ -87,9 +92,22 @@ class AppDio {
             return handler.next(err);
           }
 
+          final sentAuth = err.requestOptions.headers['Authorization'];
+          final hadToken = sentAuth is String && sentAuth.isNotEmpty;
+
           final service = tokenService;
           if (service == null) {
-            clearTokenFromHeader();
+            if (hadToken) {
+              log(
+                '401 with a saved token: the server rejected it '
+                '(expired, revoked, or the database was reset)',
+                name: 'AppDio',
+              );
+              clearTokenFromHeader();
+              await _notifyUnauthorized();
+            } else {
+              log('401 without a token: user is not logged in', name: 'AppDio');
+            }
             return handler.next(err);
           }
 
@@ -107,6 +125,7 @@ class AppDio {
 
           await service.clearTokenService();
           clearTokenFromHeader();
+          await _notifyUnauthorized();
           return handler.reject(
             DioException(
               requestOptions: err.requestOptions,
@@ -117,6 +136,17 @@ class AppDio {
         },
       ),
     );
+  }
+
+  Future<void> _notifyUnauthorized() async {
+    final callback = onUnauthorized;
+    if (callback == null || _handlingUnauthorized) return;
+    _handlingUnauthorized = true;
+    try {
+      await callback();
+    } catch (e) {
+      log('onUnauthorized failed: $e', name: 'AppDio');
+    }
   }
 
   Future<String> _refreshAccessToken(String? refreshToken) async {

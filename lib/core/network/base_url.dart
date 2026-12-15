@@ -4,7 +4,7 @@ class BaseUrl {
   ///
   /// الآن (Wi-Fi): 192.168.1.5
   /// Hotspot من الموبايل غالباً: 172.20.10.2
-  static const String host = 'http://172.20.10.2:8000';
+  static const String host = 'http://192.168.1.7:8000';//172.20.10.2
   static const String baseURl = '$host/api';
 
   static final String login = '$baseURl/login';
@@ -27,6 +27,9 @@ class BaseUrl {
 
   // Announcement — UniFlow BE (Sanctum)
   static final String announcement = '$baseURl/announcements';
+
+  // Specializations — UniFlow BE (Sanctum)
+  static final String specializations = '$baseURl/specializations';
 
   // Teachers — UniFlow BE (Sanctum)
   static final String teachers = '$baseURl/teachers';

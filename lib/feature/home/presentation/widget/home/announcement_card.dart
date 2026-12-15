@@ -32,8 +32,19 @@ class AnnouncementCard extends StatelessWidget {
                   children: [
                     InfoTag(label: announcement.tag),
                     const SizedBox(width: 6),
-                    Text('• ${announcement.duration} • ${announcement.date}',
-                        style: AppTextStyles.body.copyWith(fontSize: 10)),
+                    Expanded(
+                      child: Text(
+                        [
+                          if (announcement.duration.trim().isNotEmpty)
+                            announcement.duration.trim(),
+                          if (announcement.date.trim().isNotEmpty)
+                            announcement.date.trim(),
+                        ].join(' • '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.body.copyWith(fontSize: 10),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 6),

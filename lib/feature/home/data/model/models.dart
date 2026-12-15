@@ -33,10 +33,12 @@ class Course {
 }
 
 class Teacher {
+  final int? id;
   final String name, imageUrl;
   final int coursesCount;
 
   const Teacher({
+    this.id,
     required this.name,
     required this.imageUrl,
     required this.coursesCount,

@@ -54,7 +54,6 @@ dependencies:
   path_provider: ^2.1.6
   open_filex: ^5.0.0
   video_player: ^2.11.1
-  chewie: ^1.15.0
 
 dev_dependencies:
   flutter_test:

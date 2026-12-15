@@ -33,7 +33,8 @@ class AppAvatar extends StatelessWidget {
           child: CircleAvatar(
             radius: radius,
             backgroundColor: AppColors.primarySoft,
-            backgroundImage: NetworkImage(url),
+            backgroundImage:
+                url.trim().isEmpty ? null : NetworkImage(url),
           ),
         ),
         if (showOnlineDot)

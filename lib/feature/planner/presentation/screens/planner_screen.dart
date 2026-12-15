@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:uniflow/core/color/app_colors.dart';
+import 'package:uniflow/core/design/app_skeleton.dart';
 import 'package:uniflow/core/di/service_locator.dart';
 import 'package:uniflow/core/style/app_text_styles.dart';
 
@@ -15,6 +16,8 @@ import '../widget/focus_goal_card.dart';
 import '../widget/planner_header.dart';
 import '../widget/schedule_title_row.dart';
 import '../widget/term_streak_row.dart';
+import '../../data/models/study_task.dart';
+import '../widget/scheduled_task_card.dart';
 import '../widget/week_strip.dart';
 
 /// شاشة Study Schedule. البيانات والمخطط المحلي في Hive، من دون باك.
@@ -92,8 +95,26 @@ class _PlannerView extends StatelessWidget {
             builder: (context, status) {
               switch (status) {
                 case PlannerStatus.loading:
-                  return const Center(
-                    child: CircularProgressIndicator(color: AppColors.primary, strokeWidth: 2.5),
+                  return AppSkeletonizer(
+                    child: ListView(
+                      padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 24.h),
+                      children: [
+                        for (var i = 0; i < 3; i++) ...[
+                          if (i > 0) SizedBox(height: 12.h),
+                          ScheduledTaskCard(
+                            task: StudyTask(
+                              id: '$i',
+                              title: 'Study session',
+                              date: DateTime.now(),
+                              startMinutes: 14 * 60,
+                              durationMin: 45,
+                              course: 'Course name',
+                            ),
+                            onStart: () {},
+                          ),
+                        ],
+                      ],
+                    ),
                   );
                 case PlannerStatus.failure:
                   return _LoadError(onRetry: () => context.read<PlannerCubit>().load());

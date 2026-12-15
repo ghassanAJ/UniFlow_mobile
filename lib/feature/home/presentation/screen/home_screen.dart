@@ -2,15 +2,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uniflow/core/color/app_colors.dart';
+import 'package:uniflow/core/design/app_skeleton.dart';
 import 'package:uniflow/core/design/app_spacing.dart';
 import 'package:uniflow/core/di/service_locator.dart';
+import 'package:uniflow/core/network/base_url.dart';
 import 'package:uniflow/core/router/app_routes.dart';
+import 'package:uniflow/feature/announcement/data/models/announcement_details.dart';
+import 'package:uniflow/feature/announcement/data/models/announecement_model_response.dart';
+import 'package:uniflow/feature/announcement/data/source/remote/announecent_remote_data_source.dart';
+import 'package:uniflow/feature/announcement/presentation/manager/cubit/announecement_cubit.dart';
+import 'package:uniflow/feature/announcement/presentation/manager/cubit/announecement_state.dart';
+import 'package:uniflow/feature/announcement/presentation/utils/announcement_format.dart';
+import 'package:uniflow/feature/courses/data/models/course_model.dart';
 import 'package:uniflow/feature/courses/data/source/remote/courses_remote_data_source.dart';
 import 'package:uniflow/feature/courses/presentation/manager/cubit/courses_cubit.dart';
 import 'package:uniflow/feature/courses/presentation/manager/state/courses_state.dart';
 import 'package:uniflow/feature/courses/presentation/widget/courses_list_skeleton.dart';
 import 'package:uniflow/feature/home/data/model/home_course_mapper.dart';
+import 'package:uniflow/feature/home/data/model/models.dart';
 import 'package:uniflow/feature/home/data/remote/mock_data.dart';
+import 'package:uniflow/feature/specialization/data/models/specialization_model_response.dart';
+import 'package:uniflow/feature/specialization/data/source/remote/specialization_remote_data_source.dart';
+import 'package:uniflow/feature/specialization/presentation/manager/cubit/specialization_cubit.dart';
+import 'package:uniflow/feature/specialization/presentation/manager/cubit/specialization_state.dart';
 import 'package:uniflow/feature/home/presentation/widget/common/section_header.dart';
 import 'package:uniflow/feature/home/presentation/widget/home/announcement_card.dart';
 import 'package:uniflow/feature/home/presentation/widget/home/category_list.dart';
@@ -18,16 +32,38 @@ import 'package:uniflow/feature/home/presentation/widget/home/continue_learning_
 import 'package:uniflow/feature/home/presentation/widget/home/course_list.dart';
 import 'package:uniflow/feature/home/presentation/widget/home/home_header.dart';
 import 'package:uniflow/feature/home/presentation/widget/home/promo_banner.dart';
-import 'package:uniflow/feature/home/presentation/widget/home/teacher_list.dart';
+import 'package:uniflow/feature/home/presentation/widget/common/app_avatar.dart';
+import 'package:uniflow/feature/teacher/data/source/remote/teacher_remote_data_source.dart';
+import 'package:uniflow/feature/teacher/presentation/manager/cubit/teacher_cubit.dart';
+import 'package:uniflow/feature/teacher/presentation/manager/cubit/teacher_state.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) =>
-          CoursesCubit(di<CoursesRemoteDataSource>())..getCourses(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) =>
+              CoursesCubit(di<CoursesRemoteDataSource>())..getCourses(),
+        ),
+        BlocProvider(
+          create: (_) => TeacherCubit(
+            remoteDataSource: di<TeacherRemoteDataSource>(),
+          )..getTeachers(),
+        ),
+        BlocProvider(
+          create: (_) => AnnounecementCubit(
+            remoteDataSource: di<AnnounecentRemoteDataSource>(),
+          )..getAnnounecementData(),
+        ),
+        BlocProvider(
+          create: (_) => SpecializationCubit(
+            remoteDataSource: di<SpecializationRemoteDataSource>(),
+          )..getSpecializations(),
+        ),
+      ],
       child: const _HomeView(),
     );
   }
@@ -136,8 +172,7 @@ class _HomeViewState extends State<_HomeView> {
             ),
             _gap,
             _smallGap,
-            CategoryList(
-              categories: MockData.categories,
+            _HomeSpecializationsBar(
               selectedIndex: _categoryIndex,
               onSelected: (i) => setState(() => _categoryIndex = i),
             ),
@@ -152,7 +187,7 @@ class _HomeViewState extends State<_HomeView> {
               ),
             ),
             _smallGap,
-            const _HomeCoursesSection(),
+            _HomeCoursesSection(selectedIndex: _categoryIndex),
             _gap,
             Padding(
               padding: _pad,
@@ -163,12 +198,9 @@ class _HomeViewState extends State<_HomeView> {
               ),
             ),
             _smallGap,
-            Padding(
+            const Padding(
               padding: _pad,
-              child: TeacherList(
-                teachers: MockData.teachers,
-                onTeacherTap: (_) => context.push(AppRoutes.teachers),
-              ),
+              child: _HomeTeachersSection(),
             ),
             _gap,
             const Padding(
@@ -182,7 +214,7 @@ class _HomeViewState extends State<_HomeView> {
             _smallGap,
             const Padding(
               padding: _pad,
-              child: AnnouncementCard(announcement: MockData.announcement),
+              child: _HomeAnnouncementsSection(),
             ),
             SizedBox(height: AppSpacing.giant),
           ],
@@ -192,13 +224,344 @@ class _HomeViewState extends State<_HomeView> {
   }
 }
 
-class _HomeCoursesSection extends StatelessWidget {
-  const _HomeCoursesSection();
+class _HomeAnnouncementsSection extends StatelessWidget {
+  const _HomeAnnouncementsSection();
 
   @override
   Widget build(BuildContext context) {
+    return BlocBuilder<AnnounecementCubit, AnnounecementState>(
+      builder: (context, state) {
+        return state.when(
+          initial: () => const _AnnouncementBone(),
+          loading: () => const _AnnouncementBone(),
+          error: (message) => _AnnouncementMessage(
+            message: message,
+            onRetry: () =>
+                context.read<AnnounecementCubit>().getAnnounecementData(),
+          ),
+          success: (items) {
+            if (items.isEmpty) {
+              return const _AnnouncementMessage(message: 'No announcements yet');
+            }
+            return Column(
+              children: [
+                for (var i = 0; i < items.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 12),
+                  AnnouncementCard(
+                    announcement: _toCard(items[i]),
+                    onTap: () => context.push(
+                      AppRoutes.announcementDetails,
+                      extra: AnnouncementDetails.fromResponse(items[i]),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  static Announcement _toCard(AnnounecementModelResponse item) {
+    final published = DateTime.tryParse(item.createdAt)?.toLocal();
+    return Announcement(
+      tag: 'Update',
+      duration: '',
+      date: published == null ? '' : formatPublished(published),
+      title: item.title,
+      description: item.description,
+      imageUrl: BaseUrl.resolveMediaUrl(item.imageUrl),
+    );
+  }
+}
+
+class _AnnouncementBone extends StatelessWidget {
+  const _AnnouncementBone();
+
+  @override
+  Widget build(BuildContext context) {
+    return const AppSkeletonizer(
+      child: AnnouncementCard(
+        announcement: Announcement(
+          tag: 'Update',
+          duration: '',
+          date: 'Oct 24, 2024',
+          title: 'Announcement title',
+          description: 'Announcement description',
+          imageUrl: '',
+        ),
+      ),
+    );
+  }
+}
+
+class _AnnouncementMessage extends StatelessWidget {
+  const _AnnouncementMessage({required this.message, this.onRetry});
+
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          message,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: AppColors.textGrey, fontSize: 13),
+        ),
+        if (onRetry != null)
+          TextButton(onPressed: onRetry, child: const Text('Try again')),
+      ],
+    );
+  }
+}
+
+class _HomeTeachersSection extends StatelessWidget {
+  const _HomeTeachersSection();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<TeacherCubit, TeacherState>(
+      builder: (context, state) {
+        return state.when(
+          initial: () => const _TeachersPlaceholder(loading: true),
+          loading: () => const _TeachersPlaceholder(loading: true),
+          error: (message) => _TeachersPlaceholder(
+            message: message,
+            onRetry: () => context.read<TeacherCubit>().getTeachers(),
+          ),
+          success: (teachers) {
+            if (teachers.isEmpty) {
+              return const _TeachersPlaceholder(message: 'No teachers yet');
+            }
+            return SizedBox(
+              height: 112,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: teachers.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 16),
+                itemBuilder: (context, index) {
+                  final teacher = teachers[index];
+                  return _TeacherTile(
+                    name: teacher.name,
+                    photoUrl: BaseUrl.resolveMediaUrl(teacher.photo),
+                    coursesCount: teacher.coursesCount ?? teacher.courses.length,
+                    onTap: () => context.push('/teachers/details/${teacher.id}'),
+                  );
+                },
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _TeachersPlaceholder extends StatelessWidget {
+  const _TeachersPlaceholder({
+    this.loading = false,
+    this.message,
+    this.onRetry,
+  });
+
+  final bool loading;
+  final String? message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) {
+      return AppSkeletonizer(
+        child: SizedBox(
+          height: 112,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: 4,
+            separatorBuilder: (_, __) => const SizedBox(width: 16),
+            itemBuilder: (_, __) => const _TeacherTile(
+              name: 'Teacher',
+              photoUrl: '',
+              coursesCount: 0,
+            ),
+          ),
+        ),
+      );
+    }
+    return SizedBox(
+      height: 96,
+      child: Center(
+        child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    message ?? 'Failed to load teachers',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: AppColors.textGrey,
+                      fontSize: 13,
+                    ),
+                  ),
+                  if (onRetry != null)
+                    TextButton(onPressed: onRetry, child: const Text('Try again')),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class _TeacherTile extends StatelessWidget {
+  const _TeacherTile({
+    required this.name,
+    required this.photoUrl,
+    required this.coursesCount,
+    this.onTap,
+  });
+
+  final String name;
+  final String photoUrl;
+  final int coursesCount;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: SizedBox(
+        width: 76,
+        child: Column(
+          children: [
+            AppAvatar(
+              url: photoUrl,
+              radius: 28,
+              borderColor: AppColors.primary,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textBlack,
+              ),
+            ),
+            Text(
+              '$coursesCount Courses',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 10, color: AppColors.textGrey),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeSpecializationsBar extends StatelessWidget {
+  const _HomeSpecializationsBar({
+    required this.selectedIndex,
+    required this.onSelected,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<SpecializationCubit, SpecializationState>(
+      builder: (context, state) {
+        return state.maybeWhen(
+          initial: () => const _SpecializationChipsSkeleton(),
+          loading: () => const _SpecializationChipsSkeleton(),
+          error: (_) => CategoryList(
+            categories: const [
+              CategoryItem(label: 'All', icon: Icons.apps_rounded),
+            ],
+            selectedIndex: 0,
+            onSelected: (_) => onSelected(0),
+          ),
+          success: (items) {
+            final categories = [
+              const CategoryItem(label: 'All', icon: Icons.apps_rounded),
+              ...items.map(
+                (item) => CategoryItem(
+                  label: item.name.isEmpty ? 'Specialization' : item.name,
+                  icon: Icons.school_outlined,
+                ),
+              ),
+            ];
+            final index = selectedIndex.clamp(0, categories.length - 1);
+            return CategoryList(
+              categories: categories,
+              selectedIndex: index,
+              onSelected: onSelected,
+            );
+          },
+          orElse: () => const _SpecializationChipsSkeleton(),
+        );
+      },
+    );
+  }
+}
+
+class _SpecializationChipsSkeleton extends StatelessWidget {
+  const _SpecializationChipsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return AppSkeletonizer(
+      child: CategoryList(
+        categories: const [
+          CategoryItem(label: 'All', icon: Icons.apps_rounded),
+          CategoryItem(label: 'Specialization', icon: Icons.school_outlined),
+          CategoryItem(label: 'Specialization', icon: Icons.school_outlined),
+          CategoryItem(label: 'Specialization', icon: Icons.school_outlined),
+        ],
+        selectedIndex: 0,
+        onSelected: (_) {},
+      ),
+    );
+  }
+}
+
+class _HomeCoursesSection extends StatelessWidget {
+  const _HomeCoursesSection({required this.selectedIndex});
+
+  final int selectedIndex;
+
+  List<CourseModel> _visibleCourses(
+    List<CourseModel> courses,
+    List<SpecializationModelResponse> specializations,
+  ) {
+    if (selectedIndex <= 0 || selectedIndex > specializations.length) {
+      return courses;
+    }
+    final specId = specializations[selectedIndex - 1].id;
+    return courses
+        .where((course) => course.specialization?.id == specId)
+        .toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final specializations = context.watch<SpecializationCubit>().state.maybeWhen(
+      success: (data) => data,
+      orElse: () => const <SpecializationModelResponse>[],
+    );
+
     return BlocBuilder<CoursesCubit, CoursesState>(
       builder: (context, state) {
+        final visible = state.status == CoursesStatus.success
+            ? _visibleCourses(state.courses, specializations)
+            : state.courses;
         return switch (state.status) {
           CoursesStatus.initial ||
           CoursesStatus.loading =>
@@ -229,7 +592,7 @@ class _HomeCoursesSection extends StatelessWidget {
                 ),
               ),
             ),
-          CoursesStatus.success when state.courses.isEmpty => const SizedBox(
+          CoursesStatus.success when visible.isEmpty => const SizedBox(
               height: 80,
               child: Center(
                 child: Text(
@@ -239,7 +602,7 @@ class _HomeCoursesSection extends StatelessWidget {
               ),
             ),
           CoursesStatus.success => CourseList(
-              courses: state.courses.map((c) => c.toHomeCourse()).toList(),
+              courses: visible.map((c) => c.toHomeCourse()).toList(),
               onCourseTap: (course) => context.push(
                 '/courses/details/${course.id}',
               ),

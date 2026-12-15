@@ -2,10 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uniflow/core/color/app_colors.dart';
+import 'package:uniflow/core/design/app_skeleton.dart';
 import 'package:uniflow/core/di/service_locator.dart';
 import 'package:uniflow/core/style/app_text_styles.dart';
 import 'package:uniflow/feature/courses/data/models/course.dart';
+import 'package:uniflow/feature/courses/data/models/course_model.dart';
 import 'package:uniflow/feature/courses/data/source/remote/courses_remote_data_source.dart';
+import 'package:uniflow/feature/specialization/data/models/specialization_model_response.dart';
+import 'package:uniflow/feature/specialization/data/source/remote/specialization_remote_data_source.dart';
+import 'package:uniflow/feature/specialization/presentation/manager/cubit/specialization_cubit.dart';
+import 'package:uniflow/feature/specialization/presentation/manager/cubit/specialization_state.dart';
 import 'package:uniflow/feature/courses/presentation/manager/cubit/courses_cubit.dart';
 import 'package:uniflow/feature/courses/presentation/manager/state/courses_state.dart';
 import 'package:uniflow/feature/courses/presentation/widget/category_chips.dart';
@@ -21,8 +27,18 @@ class CoursesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => CoursesCubit(di<CoursesRemoteDataSource>())..getCourses(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) =>
+              CoursesCubit(di<CoursesRemoteDataSource>())..getCourses(),
+        ),
+        BlocProvider(
+          create: (_) => SpecializationCubit(
+            remoteDataSource: di<SpecializationRemoteDataSource>(),
+          )..getSpecializations(),
+        ),
+      ],
       child: const _CoursesView(),
     );
   }
@@ -31,20 +47,33 @@ class CoursesScreen extends StatelessWidget {
 class _CoursesView extends StatelessWidget {
   const _CoursesView();
 
-  static const _categories = [
-    'Architecture',
-    'Civil Engineering',
-    'Electrical Engineering',
-    'Mechanical Engineering',
-    'Electronics & Communication',
-    'Information Technology',
-    'Interior Design',
-    'Pharmaceutical',
-    'Dentistry',
-  ];
+  List<CourseModel> _visibleCourses(
+    List<CourseModel> courses,
+    List<SpecializationModelResponse> specializations,
+    int selectedIndex,
+  ) {
+    if (selectedIndex <= 0 || selectedIndex > specializations.length) {
+      return courses;
+    }
+    final specId = specializations[selectedIndex - 1].id;
+    return courses
+        .where((course) => course.specialization?.id == specId)
+        .toList();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final specState = context.watch<SpecializationCubit>().state;
+    final specializations = specState.maybeWhen(
+      success: (data) => data,
+      orElse: () => const <SpecializationModelResponse>[],
+    );
+    final specsLoading = specState.maybeWhen(
+      initial: () => true,
+      loading: () => true,
+      orElse: () => false,
+    );
+
     return Scaffold(
       backgroundColor: AppColors.backgroundPrimary,
       appBar: CoursesAppBar(
@@ -54,9 +83,32 @@ class _CoursesView extends StatelessWidget {
       ),
       body: BlocBuilder<CoursesCubit, CoursesState>(
         builder: (context, state) {
+          final labels = [
+            'All',
+            ...specializations.map(
+              (item) => item.name.isEmpty ? 'Specialization' : item.name,
+            ),
+          ];
+          final selectedIndex = state.selectedCategory.clamp(
+            0,
+            labels.length - 1,
+          );
+          final visible = state.status == CoursesStatus.success
+              ? _visibleCourses(
+                  state.courses,
+                  specializations,
+                  selectedIndex,
+                )
+              : state.courses;
+
           return RefreshIndicator(
             color: AppColors.primary,
-            onRefresh: () => context.read<CoursesCubit>().getCourses(),
+            onRefresh: () async {
+              await Future.wait([
+                context.read<CoursesCubit>().getCourses(),
+                context.read<SpecializationCubit>().getSpecializations(),
+              ]);
+            },
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
@@ -73,18 +125,20 @@ class _CoursesView extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      CategoryChips(
-                        categories: _categories,
-                        selectedIndex: state.selectedCategory,
-                        onSelected: (i) =>
-                            context.read<CoursesCubit>().selectCategory(i),
-                      ),
+                      if (specsLoading)
+                        const _SpecializationChipsSkeleton()
+                      else
+                        CategoryChips(
+                          categories: labels,
+                          selectedIndex: selectedIndex,
+                          onSelected: (i) =>
+                              context.read<CoursesCubit>().selectCategory(i),
+                        ),
                       const SizedBox(height: 12),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: SectionHeader(
-                          title:
-                              'Showing ${state.courses.length} Featured Courses',
+                          title: 'Showing ${visible.length} Featured Courses',
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -105,7 +159,7 @@ class _CoursesView extends StatelessWidget {
                             context.read<CoursesCubit>().getCourses(),
                       ),
                     ),
-                  CoursesStatus.success when state.courses.isEmpty =>
+                  CoursesStatus.success when visible.isEmpty =>
                     SliverFillRemaining(
                       hasScrollBody: false,
                       child: Center(
@@ -122,7 +176,7 @@ class _CoursesView extends StatelessWidget {
                       sliver: SliverList(
                         delegate: SliverChildBuilderDelegate(
                           (context, i) {
-                            final apiCourse = state.courses[i];
+                            final apiCourse = visible[i];
                             final course = Course.fromModel(apiCourse);
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 16),
@@ -140,7 +194,7 @@ class _CoursesView extends StatelessWidget {
                               ),
                             );
                           },
-                          childCount: state.courses.length,
+                          childCount: visible.length,
                         ),
                       ),
                     ),
@@ -153,6 +207,23 @@ class _CoursesView extends StatelessWidget {
     );
   }
 }
+
+class _SpecializationChipsSkeleton extends StatelessWidget {
+  const _SpecializationChipsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const AppSkeletonizer(
+      child: CategoryChips(
+        categories: ['All', 'Specialization', 'Specialization', 'Specialization'],
+        selectedIndex: 0,
+        onSelected: _ignore,
+      ),
+    );
+  }
+}
+
+void _ignore(int _) {}
 
 class _CoursesError extends StatelessWidget {
   const _CoursesError({required this.message, required this.onRetry});

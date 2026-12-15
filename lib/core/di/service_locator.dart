@@ -11,6 +11,8 @@ import 'package:uniflow/feature/Auth/data/source/local/auth_local_data_source.da
 import 'package:uniflow/feature/Auth/data/source/local/auth_local_data_source_impl.dart';
 import 'package:uniflow/feature/Auth/data/source/remote/auth_remote_data_source_impl.dart';
 import 'package:uniflow/feature/Auth/data/source/remote/auth_remote_data_sourse.dart';
+import 'package:uniflow/feature/Auth/data/source/remote/session_remote_data_source.dart';
+import 'package:uniflow/feature/Auth/data/source/remote/session_remote_data_source_impl.dart';
 import 'package:uniflow/feature/announcement/data/source/remote/annoumecement_remote_data_source_impl.dart';
 import 'package:uniflow/feature/announcement/data/source/remote/announecent_remote_data_source.dart';
 import 'package:uniflow/feature/chat/data/datasources/chat_remote_data_source.dart';
@@ -22,6 +24,8 @@ import 'package:uniflow/feature/courses/data/source/remote/courses_remote_data_s
 import 'package:uniflow/feature/courses/data/source/remote/courses_remote_data_source_impl.dart';
 import 'package:uniflow/feature/planner/data/repositories/hive_planner_repository.dart';
 import 'package:uniflow/feature/planner/data/repositories/planner_repository.dart';
+import 'package:uniflow/feature/specialization/data/source/remote/specialization_remote_data_source.dart';
+import 'package:uniflow/feature/specialization/data/source/remote/specialization_remote_data_source_impl.dart';
 import 'package:uniflow/feature/teacher/data/source/remote/teacher_remote_data_source.dart';
 import 'package:uniflow/feature/teacher/data/source/remote/teacher_remote_data_source_impl.dart';
 
@@ -39,6 +43,7 @@ Future<void> initDependencyInjection() async {
   _initAppDependencies();
   _initAnnounecementDependencies();
   _initTeacherDependencies();
+  _initSpecializationDependencies();
 }
 
 void _initNetworkDependencies() {
@@ -68,6 +73,10 @@ void _initAuthDependencies() {
 
   di.registerLazySingleton<AuthRemoteDataSource>(
     () => AuthRemoteDataSourceImpl(api: di<API>()),
+  );
+
+  di.registerLazySingleton<SessionRemoteDataSource>(
+    () => SessionRemoteDataSourceImpl(api: di<API>()),
   );
 }
 
@@ -120,5 +129,11 @@ void _initAnnounecementDependencies() {
 void _initTeacherDependencies() {
   di.registerLazySingleton<TeacherRemoteDataSource>(
     () => TeacherRemoteDataSourceImpl(api: di<API>()),
+  );
+}
+
+void _initSpecializationDependencies() {
+  di.registerLazySingleton<SpecializationRemoteDataSource>(
+    () => SpecializationRemoteDataSourceImpl(api: di<API>()),
   );
 }

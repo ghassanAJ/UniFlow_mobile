@@ -3,6 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uniflow/core/app/manager/app_cubit.dart';
 import 'package:uniflow/core/router/app_routes.dart';
+import 'package:uniflow/feature/announcement/data/models/announcement_details.dart';
+import 'package:uniflow/feature/announcement/presentation/models/announcement_actions.dart';
+import 'package:uniflow/feature/announcement/presentation/screens/announcement_details_screen.dart';
 import 'package:uniflow/feature/Auth/presentation/screens/create_account_screen.dart';
 import 'package:uniflow/feature/Auth/presentation/screens/sign_up_page.dart';
 import 'package:uniflow/feature/Video/presentation/pages/video_playing_page.dart';
@@ -102,6 +105,20 @@ GoRouter buildRouter(AppCubit appCubit) => GoRouter(
       path: AppRoutes.planner,
       name: 'planner',
       builder: (context, state) => PlannerScreen(onBack: () => context.pop()),
+    ),
+    GoRoute(
+      path: AppRoutes.announcementDetails,
+      name: 'announcement-details',
+      builder: (context, state) {
+        final extra = state.extra;
+        if (extra is! AnnouncementDetails) {
+          return const Scaffold(body: Center(child: Text('Announcement not found')));
+        }
+        return AnnouncementDetailsScreen(
+          announcement: extra,
+          actions: AnnouncementActions(onBack: () => context.pop()),
+        );
+      },
     ),
     GoRoute(
       path: AppRoutes.profile,
