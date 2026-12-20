@@ -11,6 +11,21 @@ abstract class PlannerRepository {
   Future<void> save(PlannerData data);
 }
 
+/// جدول فارغ يُحفظ محلياً من أول فتح.
+PlannerData emptyPlannerData(DateTime now) {
+  final today = dateOnly(now);
+  final weekStart = today.subtract(Duration(days: today.weekday - 1));
+  return PlannerData(
+    tasks: const [],
+    freeFocus: const {},
+    settings: PlannerSettings(
+      dailyGoalHours: 4,
+      termLabel: 'Term ${today.year}',
+      termStart: weekStart,
+    ),
+  );
+}
+
 /// بيانات تجريبية نسبةً لليوم الحالي (نفس أجندة التصميم + أيام ثانية).
 PlannerData seedPlannerData(DateTime now) {
   final today = dateOnly(now);
@@ -106,7 +121,7 @@ class InMemoryPlannerRepository implements PlannerRepository {
 ///   write: (json) => prefs.setString('planner', json),
 /// );
 /// ```
-/// أول تشغيل (أو ملف تالف) → بيانات تجريبية.
+/// أول تشغيل (أو ملف تالف) → جدول فارغ ويُكتب في التخزين المحلي.
 class JsonPlannerRepository implements PlannerRepository {
   JsonPlannerRepository({
     required this.read,
@@ -126,9 +141,11 @@ class JsonPlannerRepository implements PlannerRepository {
         return PlannerData.fromJson(jsonDecode(raw) as Map<String, dynamic>);
       }
     } catch (_) {
-      // تالف → رجّع للبيانات التجريبية بدل ما يوقع التطبيق
+      // تالف → جدول فارغ بدل ما يوقع التطبيق
     }
-    return seedPlannerData(_clock());
+    final empty = emptyPlannerData(_clock());
+    await write(jsonEncode(empty.toJson()));
+    return empty;
   }
 
   @override

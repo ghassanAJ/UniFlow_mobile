@@ -147,12 +147,19 @@ class PlannerCubit extends Cubit<PlannerState> {
   }) {
     final cleanTitle = title.trim();
     if (cleanTitle.isEmpty || durationMin <= 0) return false;
+    final day = dateOnly(date);
+    if (day.isBefore(dateOnly(_clock()))) {
+      _set(state.copyWith(
+        event: _event(PlannerEventKind.info, 'Past days can’t be planned'),
+      ));
+      return false;
+    }
     final cleanCourse = course?.trim();
 
     final task = StudyTask(
       id: _newId(),
       title: cleanTitle,
-      date: dateOnly(date),
+      date: day,
       startMinutes: startMinutes,
       durationMin: durationMin,
       course: (cleanCourse == null || cleanCourse.isEmpty) ? null : cleanCourse,
@@ -178,7 +185,15 @@ class PlannerCubit extends Cubit<PlannerState> {
   /// تعديل مهمة موجودة (بنفس الـ id).
   bool updateTask(StudyTask updated) {
     if (updated.title.trim().isEmpty || updated.durationMin <= 0) return false;
-    if (state.taskById(updated.id) == null) return false;
+    final existing = state.taskById(updated.id);
+    if (existing == null) return false;
+    final newDay = dateOnly(updated.date);
+    if (newDay.isBefore(dateOnly(_clock())) && !isSameDay(existing.date, newDay)) {
+      _set(state.copyWith(
+        event: _event(PlannerEventKind.info, 'Past days can’t be planned'),
+      ));
+      return false;
+    }
     _set(state.copyWith(
       tasks: [
         for (final t in state.tasks)

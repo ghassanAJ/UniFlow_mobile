@@ -5,6 +5,7 @@ import 'package:uniflow/core/color/app_colors.dart';
 import 'package:uniflow/core/style/app_text_styles.dart';
 // import 'package:uniflow/core/text_style/app_text_styles.dart';
 
+import '../../data/utils/planner_dates.dart';
 import '../cubit/planner_cubit.dart';
 import '../cubit/planner_state.dart';
 import '../utils/planner_format.dart';
@@ -66,8 +67,11 @@ class ScheduleTitleRow extends StatelessWidget {
             ),
           ),
           SizedBox(width: 12.w),
-          ElevatedButton.icon(
-            onPressed: () => AddTaskSheet.show(context),
+          BlocSelector<PlannerCubit, PlannerState, bool>(
+            selector: (s) => dateOnly(s.selectedDay).isBefore(dateOnly(s.today)),
+            builder: (context, isPast) {
+              return ElevatedButton.icon(
+            onPressed: isPast ? null : () => AddTaskSheet.show(context),
             icon: Icon(Icons.add_rounded, size: 18.sp),
             label: const Text('Plan'),
             style: ElevatedButton.styleFrom(
@@ -78,6 +82,8 @@ class ScheduleTitleRow extends StatelessWidget {
               textStyle: AppTextStyles.s14w600,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24.r)),
             ),
+          );
+            },
           ),
         ],
       ),

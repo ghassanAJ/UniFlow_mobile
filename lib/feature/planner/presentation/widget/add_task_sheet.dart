@@ -6,6 +6,7 @@ import 'package:uniflow/core/style/app_text_styles.dart';
 // import 'package:uniflow/core/text_style/app_text_styles.dart';
 
 import '../../data/models/study_task.dart';
+import '../../data/utils/planner_dates.dart';
 import '../cubit/planner_cubit.dart';
 import '../cubit/task_form_cubit.dart';
 import '../utils/planner_format.dart';
@@ -20,6 +21,9 @@ class AddTaskSheet extends StatelessWidget {
 
   static Future<void> show(BuildContext context, {StudyTask? initial}) {
     final planner = context.read<PlannerCubit>();
+    final today = dateOnly(planner.state.today);
+    final selected = dateOnly(planner.state.selectedDay);
+    final defaultDate = initial == null && selected.isBefore(today) ? today : selected;
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -30,7 +34,7 @@ class AddTaskSheet extends StatelessWidget {
         providers: [
           BlocProvider.value(value: planner),
           BlocProvider(
-            create: (_) => TaskFormCubit(initial: initial, defaultDate: planner.state.selectedDay),
+            create: (_) => TaskFormCubit(initial: initial, defaultDate: defaultDate),
           ),
         ],
         child: AddTaskSheet(initial: initial),
@@ -85,10 +89,12 @@ class _AddTaskFormState extends State<_AddTaskForm> {
   }
 
   Future<void> _pickDate(TaskFormState s) async {
+    final today = dateOnly(DateTime.now());
+    final initialDate = s.date.isBefore(today) ? today : s.date;
     final picked = await showDatePicker(
       context: context,
-      initialDate: s.date,
-      firstDate: DateTime(2020),
+      initialDate: initialDate,
+      firstDate: today,
       lastDate: DateTime(2100),
     );
     if (picked != null && mounted) context.read<TaskFormCubit>().setDate(picked);
@@ -115,7 +121,7 @@ class _AddTaskFormState extends State<_AddTaskForm> {
     final initial = widget.initial;
 
     if (initial == null) {
-      planner.addTask(
+      final added = planner.addTask(
         title: title,
         date: s.date,
         startMinutes: s.startMinutes,
@@ -126,10 +132,11 @@ class _AddTaskFormState extends State<_AddTaskForm> {
         isUrgent: s.isUrgent,
         dueMinutes: _dueFor(s),
       );
+      if (!added || !mounted) return;
     } else {
       final course = _course.text.trim();
       final due = _dueFor(s);
-      planner.updateTask(initial.copyWith(
+      final updated = planner.updateTask(initial.copyWith(
         title: title,
         date: s.date,
         startMinutes: s.startMinutes,
@@ -142,6 +149,7 @@ class _AddTaskFormState extends State<_AddTaskForm> {
         dueMinutes: due,
         clearDue: due == null,
       ));
+      if (!updated || !mounted) return;
     }
     Navigator.of(context).pop();
   }

@@ -23,6 +23,8 @@ import 'package:uniflow/feature/courses/data/source/remote/chapters_remote_data_
 import 'package:uniflow/feature/courses/data/source/remote/courses_remote_data_source.dart';
 import 'package:uniflow/feature/courses/data/source/remote/courses_remote_data_source_impl.dart';
 import 'package:uniflow/feature/planner/data/repositories/hive_planner_repository.dart';
+import 'package:uniflow/feature/program/data/source/remote/program_remote_data_source.dart';
+import 'package:uniflow/feature/program/data/source/remote/program_remote_data_source_impl.dart';
 import 'package:uniflow/feature/planner/data/repositories/planner_repository.dart';
 import 'package:uniflow/feature/specialization/data/source/remote/specialization_remote_data_source.dart';
 import 'package:uniflow/feature/specialization/data/source/remote/specialization_remote_data_source_impl.dart';
@@ -44,6 +46,7 @@ Future<void> initDependencyInjection() async {
   _initAnnounecementDependencies();
   _initTeacherDependencies();
   _initSpecializationDependencies();
+  _initProgramDependencies();
 }
 
 void _initNetworkDependencies() {
@@ -135,5 +138,11 @@ void _initTeacherDependencies() {
 void _initSpecializationDependencies() {
   di.registerLazySingleton<SpecializationRemoteDataSource>(
     () => SpecializationRemoteDataSourceImpl(api: di<API>()),
+  );
+}
+
+void _initProgramDependencies() {
+  di.registerLazySingleton<ProgramRemoteDataSource>(
+    () => ProgramRemoteDataSourceImpl(api: di<API>()),
   );
 }

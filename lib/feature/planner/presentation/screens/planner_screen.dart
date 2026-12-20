@@ -19,6 +19,7 @@ import '../widget/term_streak_row.dart';
 import '../../data/models/study_task.dart';
 import '../widget/scheduled_task_card.dart';
 import '../widget/week_strip.dart';
+import '../widget/weekly_review_card.dart';
 
 /// شاشة Study Schedule. البيانات والمخطط المحلي في Hive، من دون باك.
 /// الـ nav السفلي مش هون — الـ AppShell مسؤول عنه. [bottomSpace] لترك مساحة تحته.
@@ -128,6 +129,8 @@ class _PlannerView extends StatelessWidget {
                       const SliverToBoxAdapter(child: ScheduleTitleRow()),
                       SliverToBoxAdapter(child: SizedBox(height: 12.h)),
                       const SliverToBoxAdapter(child: WeekStrip()),
+                      SliverToBoxAdapter(child: SizedBox(height: 8.h)),
+                      const SliverToBoxAdapter(child: WeeklyReviewCard()),
                       SliverToBoxAdapter(child: SizedBox(height: 8.h)),
                       const SliverToBoxAdapter(child: FocusGoalCard()),
                       const SliverToBoxAdapter(child: AgendaHeader()),

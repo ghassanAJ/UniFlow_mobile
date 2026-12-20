@@ -14,6 +14,7 @@ import 'package:uniflow/feature/courses/presentation/widget/course_details_heade
 import 'package:uniflow/feature/courses/presentation/widget/course_details_tabs.dart';
 import 'package:uniflow/feature/courses/presentation/widget/course_reviews_tab.dart';
 import 'package:uniflow/feature/courses/presentation/widget/courses_list_skeleton.dart';
+import 'package:uniflow/feature/program/presentation/widget/add_course_to_program_sheet.dart';
 
 class CourseDatailScreen extends StatelessWidget {
   const CourseDatailScreen({super.key, required this.courseId});
@@ -127,7 +128,11 @@ class _CourseDetailBodyState extends State<_CourseDetailBody> {
       backgroundColor: colors.background,
       bottomNavigationBar: CourseDetailsEnrollBar(
         price: 0,
-        onEnroll: () {},
+        onEnroll: () => showAddCourseToProgramSheet(
+          context,
+          courseId: course.id,
+          alreadyEnrolled: course.enrolled == true,
+        ),
       ),
       body: SafeArea(
         child: ListView(

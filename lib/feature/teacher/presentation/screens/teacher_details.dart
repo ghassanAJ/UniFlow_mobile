@@ -16,6 +16,7 @@ import 'package:uniflow/feature/teacher/presentation/widget/teacher_app_bar.dart
 import 'package:uniflow/feature/teacher/presentation/widget/teacher_course_card.dart';
 import 'package:uniflow/feature/teacher/presentation/widget/teacher_details_skeleton.dart';
 import 'package:uniflow/feature/teacher/presentation/widget/teacher_profile_header.dart';
+import 'package:uniflow/feature/program/presentation/widget/add_course_to_program_sheet.dart';
 
 class TeacherProfileScreen extends StatelessWidget {
   const TeacherProfileScreen({
@@ -245,7 +246,11 @@ class _TabContent extends StatelessWidget {
                           course: c,
                           isBookmarked: bookmarked.contains(c.id),
                           onBookmark: () => onBookmark(c.id),
-                          onEnroll: () {},
+                          onEnroll: () {
+                            final id = int.tryParse(c.id);
+                            if (id == null) return;
+                            showAddCourseToProgramSheet(context, courseId: id);
+                          },
                           onTap: () {},
                         ),
                       );

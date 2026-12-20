@@ -12,6 +12,7 @@ import 'package:uniflow/feature/specialization/data/models/specialization_model_
 import 'package:uniflow/feature/specialization/data/source/remote/specialization_remote_data_source.dart';
 import 'package:uniflow/feature/specialization/presentation/manager/cubit/specialization_cubit.dart';
 import 'package:uniflow/feature/specialization/presentation/manager/cubit/specialization_state.dart';
+import 'package:uniflow/feature/program/presentation/widget/add_course_to_program_sheet.dart';
 import 'package:uniflow/feature/courses/presentation/manager/cubit/courses_cubit.dart';
 import 'package:uniflow/feature/courses/presentation/manager/state/courses_state.dart';
 import 'package:uniflow/feature/courses/presentation/widget/category_chips.dart';
@@ -187,7 +188,11 @@ class _CoursesView extends StatelessWidget {
                                 onBookmark: () => context
                                     .read<CoursesCubit>()
                                     .toggleBookmark(course.id),
-                                onEnroll: () {},
+                                onEnroll: () => showAddCourseToProgramSheet(
+                                  context,
+                                  courseId: apiCourse.id,
+                                  alreadyEnrolled: apiCourse.enrolled == true,
+                                ),
                                 onTap: () => context.push(
                                   '/courses/details/${apiCourse.id}',
                                 ),

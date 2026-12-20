@@ -17,6 +17,8 @@ class BaseUrl {
   static String courseById(int id) => '$courses/$id';
   static String courseChapters(int id) => '$courses/$id/chapters';
   static final String myCourses = '$baseURl/my-courses';
+  static String studentProgram(int studentUserId) =>
+      '$baseURl/students/$studentUserId/program';
 
   // Chat + Quiz + Guidance — FastAPI (من محاضرات الطالب فقط)
   static final String chat = '$baseURl/chat';
