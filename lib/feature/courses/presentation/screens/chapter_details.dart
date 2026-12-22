@@ -15,6 +15,8 @@ import 'package:uniflow/feature/courses/data/models/chapter_models.dart';
 import 'package:uniflow/feature/courses/data/source/remote/chapters_remote_data_source.dart';
 import 'package:uniflow/feature/courses/presentation/manager/cubit/chapter_cubit.dart';
 import 'package:uniflow/feature/courses/presentation/manager/state/chapter_state.dart';
+import 'package:uniflow/feature/home/data/model/learning_progress.dart';
+import 'package:uniflow/feature/home/presentation/manager/learning_progress_cubit.dart';
 import 'package:uniflow/feature/Video/presentation/pages/video_playing_page.dart';
 import 'package:uniflow/feature/courses/presentation/screens/quiz_screen_args.dart';
 import 'package:uniflow/feature/courses/presentation/widget/chapter/chapter_app_bar.dart';
@@ -222,10 +224,18 @@ class _ChapterContent extends StatelessWidget {
       0,
       (sum, v) => sum + (v.durationMinutes ?? 0),
     );
+    final saved = di<LearningProgressCubit>().state;
+    final sameChapter = saved != null &&
+        saved.courseId == courseId &&
+        saved.chapterId == chapter.id;
+    final currentIndex = sameChapter && chapter.videos.isNotEmpty
+        ? saved.videoIndex.clamp(0, chapter.videos.length - 1)
+        : 0;
+
     final info = ChapterInfo(
       statusText: 'Chapter $order',
       courseTitle: courseTitle,
-      progress: 0,
+      progress: sameChapter ? saved.fraction : 0,
       title: '${order.toString().padLeft(2, '0')} Chapter - ${chapter.title}',
       description: chapter.description?.trim().isNotEmpty == true
           ? chapter.description!.trim()
@@ -257,7 +267,10 @@ class _ChapterContent extends StatelessWidget {
               'https://picsum.photos/seed/chapter${chapter.id}v${chapter.videos[i].id}/400/300',
           minutes: chapter.videos[i].durationMinutes ?? 0,
           durationLabel: _formatMinutes(chapter.videos[i].durationMinutes),
-          isCurrent: i == 0,
+          isCurrent: i == currentIndex,
+          watchedPercent: sameChapter && saved.videoIndex == i
+              ? (saved.fraction * 100).round()
+              : null,
           url: BaseUrl.resolveMediaUrl(chapter.videos[i].url),
         ),
     ];
@@ -325,7 +338,14 @@ class _ChapterContent extends StatelessWidget {
                 ),
               ),
             ),
-            _TabContent(lessons: lessons, files: files),
+            _TabContent(
+              lessons: lessons,
+              files: files,
+              courseId: courseId,
+              chapterId: chapter.id,
+              courseTitle: courseTitle,
+              chapterTitle: chapter.title,
+            ),
             if (nextChapter case final next?)
               SliverToBoxAdapter(
                 child: Padding(
@@ -424,7 +444,16 @@ String _fileExtension(String url, String typeHint) {
   return '.pdf';
 }
 
-void _openLessonVideo(BuildContext context, VideoLesson lesson) {
+void _openLessonVideo(
+  BuildContext context,
+  VideoLesson lesson, {
+  required int courseId,
+  required int chapterId,
+  required String courseTitle,
+  required String chapterTitle,
+  required int index,
+  required int total,
+}) {
   final raw = lesson.url?.trim() ?? '';
   if (raw.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -434,7 +463,23 @@ void _openLessonVideo(BuildContext context, VideoLesson lesson) {
   }
   context.push(
     AppRoutes.videoPlayer,
-    extra: VideoPlayArgs(title: lesson.title, url: raw),
+    extra: VideoPlayArgs(
+      title: lesson.title,
+      url: raw,
+      subtitle: courseTitle,
+      progress: LearningProgress(
+        courseId: courseId,
+        chapterId: chapterId,
+        courseTitle: courseTitle,
+        chapterTitle: chapterTitle,
+        videoTitle: lesson.title,
+        videoUrl: raw,
+        videoIndex: index,
+        totalVideos: total,
+        positionMs: 0,
+        durationMs: 0,
+      ),
+    ),
   );
 }
 
@@ -443,10 +488,21 @@ void _showFileMessage(BuildContext context, String message) {
 }
 
 class _TabContent extends StatelessWidget {
-  const _TabContent({required this.lessons, required this.files});
+  const _TabContent({
+    required this.lessons,
+    required this.files,
+    required this.courseId,
+    required this.chapterId,
+    required this.courseTitle,
+    required this.chapterTitle,
+  });
 
   final List<VideoLesson> lessons;
   final List<LessonFile> files;
+  final int courseId;
+  final int chapterId;
+  final String courseTitle;
+  final String chapterTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -491,15 +547,19 @@ class _TabContent extends StatelessWidget {
                     final Widget item;
                     if (isVideos) {
                       final l = lessons[i];
+                      void open() => _openLessonVideo(
+                        context,
+                        l,
+                        courseId: courseId,
+                        chapterId: chapterId,
+                        courseTitle: courseTitle,
+                        chapterTitle: chapterTitle,
+                        index: i,
+                        total: lessons.length,
+                      );
                       item = l.isCurrent
-                          ? CurrentLessonCard(
-                              lesson: l,
-                              onPlay: () => _openLessonVideo(context, l),
-                            )
-                          : LessonTile(
-                              lesson: l,
-                              onPlay: () => _openLessonVideo(context, l),
-                            );
+                          ? CurrentLessonCard(lesson: l, onPlay: open)
+                          : LessonTile(lesson: l, onPlay: open);
                     } else {
                       final file = files[i];
                       item = LessonFileTile(

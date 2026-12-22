@@ -16,10 +16,15 @@ class LessonTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return Material(
+      color: AppColors.backgroundWhiteWidget,
+      borderRadius: BorderRadius.circular(20.r),
+      child: InkWell(
+        onTap: onPlay,
+        borderRadius: BorderRadius.circular(20.r),
+        child: Container(
       padding: EdgeInsets.all(12.r),
       decoration: BoxDecoration(
-        color: AppColors.backgroundWhiteWidget,
         borderRadius: BorderRadius.circular(20.r),
         border: Border.all(color: AppColors.borderBrand),
       ),
@@ -59,6 +64,8 @@ class LessonTile extends StatelessWidget {
           ),
           PlayCircleButton(onTap: onPlay),
         ],
+      ),
+        ),
       ),
     );
   }

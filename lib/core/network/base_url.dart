@@ -4,7 +4,7 @@ class BaseUrl {
   ///
   /// الآن (Wi-Fi): 192.168.1.5
   /// Hotspot من الموبايل غالباً: 172.20.10.2
-  static const String host = 'http://192.168.1.7:8000';//172.20.10.2
+  static const String host = 'http://192.168.1.114:8000';//172.20.10.2
   static const String baseURl = '$host/api';
 
   static final String login = '$baseURl/login';
@@ -16,6 +16,7 @@ class BaseUrl {
   static final String courses = '$baseURl/courses';
   static String courseById(int id) => '$courses/$id';
   static String courseChapters(int id) => '$courses/$id/chapters';
+  static String courseReviews(int id) => '$courses/$id/reviews';
   static final String myCourses = '$baseURl/my-courses';
   static String studentProgram(int studentUserId) =>
       '$baseURl/students/$studentUserId/program';
@@ -41,10 +42,21 @@ class BaseUrl {
   static String resolveMediaUrl(String? url) {
     final raw = url?.trim() ?? '';
     if (raw.isEmpty) return '';
-    return raw
-        .replaceFirst('http://localhost', host)
-        .replaceFirst('https://localhost', host)
-        .replaceFirst('http://127.0.0.1', host)
-        .replaceFirst('https://127.0.0.1', host);
+    if (raw.startsWith('/')) return '$host$raw';
+
+    final uri = Uri.tryParse(raw);
+    if (uri == null || !uri.hasScheme) return raw;
+
+    final mediaHost = uri.host.toLowerCase();
+    if (mediaHost != 'localhost' && mediaHost != '127.0.0.1') return raw;
+
+    final base = Uri.parse(host);
+    return uri
+        .replace(
+          scheme: base.scheme,
+          host: base.host,
+          port: base.hasPort ? base.port : (base.scheme == 'https' ? 443 : 80),
+        )
+        .toString();
   }
 }

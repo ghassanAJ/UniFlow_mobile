@@ -5,8 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uniflow/core/color/app_colors.dart';
-import 'package:uniflow/core/design/app_skeleton.dart';
+import 'package:uniflow/core/di/service_locator.dart';
 import 'package:uniflow/core/style/app_text_styles.dart';
+import 'package:uniflow/feature/home/data/model/learning_progress.dart';
+import 'package:uniflow/feature/home/presentation/manager/learning_progress_cubit.dart';
 import 'package:video_player/video_player.dart';
 
 class VideoPlayArgs {
@@ -14,11 +16,15 @@ class VideoPlayArgs {
     required this.title,
     required this.url,
     this.subtitle,
+    this.startAt,
+    this.progress,
   });
 
   final String title;
   final String url;
   final String? subtitle;
+  final Duration? startAt;
+  final LearningProgress? progress;
 }
 
 class VideoPlayingPage extends StatefulWidget {
@@ -41,6 +47,7 @@ class _VideoPlayingPageState extends State<VideoPlayingPage> {
   var _fullScreen = false;
   var _speed = 1.0;
   String? _error;
+  int _lastSavedMs = -1;
 
   @override
   void initState() {
@@ -64,6 +71,13 @@ class _VideoPlayingPageState extends State<VideoPlayingPage> {
       await controller.initialize();
       if (!mounted) return;
       controller.addListener(_onTick);
+      final start = widget.args.startAt;
+      if (start != null &&
+          start > Duration.zero &&
+          start < controller.value.duration) {
+        await controller.seekTo(start);
+      }
+      _remember(force: true);
       await controller.play();
       setState(() => _loading = false);
       _scheduleHide();
@@ -83,7 +97,26 @@ class _VideoPlayingPageState extends State<VideoPlayingPage> {
       setState(() => _error = 'Could not play this video');
       return;
     }
+    _remember();
     setState(() {});
+  }
+
+  void _remember({bool force = false}) {
+    final lesson = widget.args.progress;
+    final value = _controller?.value;
+    if (lesson == null || value == null || !value.isInitialized) return;
+    final position = value.position.inMilliseconds;
+    final duration = value.duration.inMilliseconds;
+    if (duration <= 0) return;
+    if (!force &&
+        _lastSavedMs >= 0 &&
+        (position - _lastSavedMs).abs() < 4000) {
+      return;
+    }
+    _lastSavedMs = position;
+    di<LearningProgressCubit>().save(
+      lesson.copyWith(positionMs: position, durationMs: duration),
+    );
   }
 
   void _scheduleHide() {
@@ -159,6 +192,7 @@ class _VideoPlayingPageState extends State<VideoPlayingPage> {
 
   @override
   void dispose() {
+    _remember(force: true);
     _hideTimer?.cancel();
     _controller
       ?..removeListener(_onTick)
@@ -245,7 +279,15 @@ class _VideoPlayingPageState extends State<VideoPlayingPage> {
           child: _error != null
               ? _Message(text: _error!, onBack: () => context.pop())
               : _loading || controller == null
-              ? const AppSkeletonizer(child: _VideoFrameBone())
+              ? _LoadingPlayer(
+                  title: widget.args.title,
+                  subtitle: widget.args.subtitle,
+                  speed: _speed,
+                  isFullScreen: _fullScreen,
+                  onBack: _close,
+                  onSpeed: controller == null ? null : _openSpeedSheet,
+                  onFullScreen: _toggleFullScreen,
+                )
               : _buildPlayer(controller),
         ),
       ),
@@ -272,7 +314,16 @@ class _VideoPlayingPageState extends State<VideoPlayingPage> {
             ),
           ),
           if (value.isBuffering)
-            const Center(child: AppSkeletonizer(child: _PlayBone())),
+            const Center(
+              child: SizedBox(
+                width: 36,
+                height: 36,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
           AnimatedOpacity(
             opacity: _showControls ? 1 : 0,
             duration: const Duration(milliseconds: 200),
@@ -300,35 +351,156 @@ class _VideoPlayingPageState extends State<VideoPlayingPage> {
   }
 }
 
-class _VideoFrameBone extends StatelessWidget {
-  const _VideoFrameBone();
+class _LoadingPlayer extends StatelessWidget {
+  const _LoadingPlayer({
+    required this.title,
+    required this.subtitle,
+    required this.speed,
+    required this.isFullScreen,
+    required this.onBack,
+    required this.onSpeed,
+    required this.onFullScreen,
+  });
+
+  final String title;
+  final String? subtitle;
+  final double speed;
+  final bool isFullScreen;
+  final VoidCallback onBack;
+  final VoidCallback? onSpeed;
+  final VoidCallback onFullScreen;
 
   @override
   Widget build(BuildContext context) {
-    return const ColoredBox(
+    return ColoredBox(
       color: AppColors.backgroundDarkPage,
-      child: Center(
-        child: AspectRatio(
-          aspectRatio: 16 / 9,
-          child: ColoredBox(
-            color: AppColors.backgroundWhiteWidget,
-            child: Center(child: _PlayBone()),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              AppColors.backgroundDarkPage.withValues(alpha: 0.75),
+              Colors.transparent,
+              Colors.transparent,
+              AppColors.backgroundDarkPage.withValues(alpha: 0.85),
+            ],
+            stops: const [0, 0.25, 0.65, 1],
           ),
         ),
+        child: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 4.h),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: onBack,
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      color: AppColors.textWhite,
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.s14w600.copyWith(
+                            color: AppColors.textWhite,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (subtitle?.trim().isNotEmpty == true)
+                          Text(
+                            subtitle!.trim(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.s12w400.copyWith(
+                              color: AppColors.textWhite.withValues(alpha: 0.75),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  _SpeedChip(speed: speed, onTap: onSpeed ?? () {}),
+                  SizedBox(width: 8.w),
+                ],
+              ),
+            ),
+            const Spacer(),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _RoundButton(
+                  icon: Icons.replay_10_rounded,
+                  size: 48,
+                  onTap: () {},
+                ),
+                SizedBox(width: 28.w),
+                const SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: AppColors.primary,
+                  ),
+                ),
+                SizedBox(width: 28.w),
+                _RoundButton(
+                  icon: Icons.forward_10_rounded,
+                  size: 48,
+                  onTap: () {},
+                ),
+              ],
+            ),
+            const Spacer(),
+            Padding(
+              padding: EdgeInsets.fromLTRB(16.w, 0, 8.w, 8.h),
+              child: Row(
+                children: [
+                  Text(
+                    '00:00',
+                    style: AppTextStyles.s12w400.copyWith(
+                      color: AppColors.textWhite,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  SizedBox(width: 10.w),
+                  Expanded(
+                    child: Container(
+                      height: 3.5,
+                      decoration: BoxDecoration(
+                        color: Colors.white24,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: 10.w),
+                  Text(
+                    '00:00',
+                    style: AppTextStyles.s12w400.copyWith(
+                      color: AppColors.textWhite.withValues(alpha: 0.8),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: onFullScreen,
+                    icon: Icon(
+                      isFullScreen
+                          ? Icons.fullscreen_exit_rounded
+                          : Icons.fullscreen_rounded,
+                      color: AppColors.textWhite,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-    );
-  }
-}
-
-class _PlayBone extends StatelessWidget {
-  const _PlayBone();
-
-  @override
-  Widget build(BuildContext context) {
-    return const CircleAvatar(
-      radius: 34,
-      backgroundColor: AppColors.primary,
-      child: Icon(Icons.play_arrow_rounded, color: AppColors.textWhite, size: 36),
     );
   }
 }

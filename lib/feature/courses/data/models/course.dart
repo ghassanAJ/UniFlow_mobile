@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:uniflow/core/network/base_url.dart';
 import 'package:uniflow/feature/courses/data/models/course_model.dart';
 
 part 'course.freezed.dart';
@@ -26,7 +27,7 @@ abstract class Course with _$Course {
   factory Course.fromModel(CourseModel model) {
     final collegeName = model.specialization?.college?.name.trim() ?? '';
     final specName = model.specialization?.name.trim() ?? '';
-    final image = model.imageUrl?.trim() ?? '';
+    final image = BaseUrl.resolveMediaUrl(model.imageUrl);
     final status = model.status?.trim() ?? '';
     final type = model.type?.trim() ?? '';
 

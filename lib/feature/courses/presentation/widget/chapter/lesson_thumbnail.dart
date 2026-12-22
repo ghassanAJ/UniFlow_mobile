@@ -27,7 +27,9 @@ class LessonThumbnail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
+    return GestureDetector(
+      onTap: onPlay,
+      child: ClipRRect(
       borderRadius: BorderRadius.circular(radius.r),
       child: SizedBox(
         width: width.w,
@@ -94,6 +96,7 @@ class LessonThumbnail extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }

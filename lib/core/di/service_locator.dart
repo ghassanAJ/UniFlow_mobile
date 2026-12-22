@@ -3,6 +3,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uniflow/core/app/manager/app_cubit.dart';
+import 'package:uniflow/feature/home/data/learning_progress_store.dart';
+import 'package:uniflow/feature/home/presentation/manager/learning_progress_cubit.dart';
 import 'package:uniflow/core/network/api_general.dart';
 import 'package:uniflow/core/network/app_dio.dart';
 import 'package:uniflow/core/services/network/network_info_service.dart';
@@ -22,6 +24,8 @@ import 'package:uniflow/feature/courses/data/source/remote/chapters_remote_data_
 import 'package:uniflow/feature/courses/data/source/remote/chapters_remote_data_source_impl.dart';
 import 'package:uniflow/feature/courses/data/source/remote/courses_remote_data_source.dart';
 import 'package:uniflow/feature/courses/data/source/remote/courses_remote_data_source_impl.dart';
+import 'package:uniflow/feature/courses/data/source/remote/review_remote_data_source.dart';
+import 'package:uniflow/feature/courses/data/source/remote/review_remote_data_source_impl.dart';
 import 'package:uniflow/feature/planner/data/repositories/hive_planner_repository.dart';
 import 'package:uniflow/feature/program/data/source/remote/program_remote_data_source.dart';
 import 'package:uniflow/feature/program/data/source/remote/program_remote_data_source_impl.dart';
@@ -90,6 +94,9 @@ void _initCourseDependencies() {
   di.registerLazySingleton<ChaptersRemoteDataSource>(
     () => ChaptersRemoteDataSourceImpl(api: di<API>()),
   );
+  di.registerLazySingleton<ReviewRemoteDataSource>(
+    () => ReviewRemoteDataSourceImpl(api: di<API>()),
+  );
 }
 
 void _initChatDependencies() {
@@ -120,6 +127,10 @@ void _initPlannerDependencies() {
 void _initAppDependencies() {
   di.registerLazySingleton<AppCubit>(
     () => AppCubit(di<AuthLocalDataSource>(), appDio: di<AppDio>()),
+  );
+  di.registerLazySingleton<LearningProgressStore>(LearningProgressStore.new);
+  di.registerLazySingleton<LearningProgressCubit>(
+    () => LearningProgressCubit(di<LearningProgressStore>()),
   );
 }
 

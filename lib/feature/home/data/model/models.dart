@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 class ActiveCourse {
   final String title, college, instructor, imageUrl;
   final int watchedVideos, totalVideos;
+  final double? progressFraction;
 
   const ActiveCourse({
     required this.title,
@@ -11,9 +12,15 @@ class ActiveCourse {
     required this.imageUrl,
     required this.watchedVideos,
     required this.totalVideos,
+    this.progressFraction,
   });
 
-  double get progress => watchedVideos / totalVideos;
+  double get progress {
+    final fraction = progressFraction;
+    if (fraction != null) return fraction.clamp(0.0, 1.0);
+    if (totalVideos == 0) return 0;
+    return watchedVideos / totalVideos;
+  }
 }
 
 class Course {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uniflow/core/color/app_colors.dart';
+import 'package:uniflow/core/style/app_text_styles.dart';
 import 'package:uniflow/core/design/app_skeleton.dart';
 import 'package:uniflow/core/design/app_spacing.dart';
 import 'package:uniflow/core/di/service_locator.dart';
@@ -19,12 +20,15 @@ import 'package:uniflow/feature/courses/presentation/manager/cubit/courses_cubit
 import 'package:uniflow/feature/courses/presentation/manager/state/courses_state.dart';
 import 'package:uniflow/feature/courses/presentation/widget/courses_list_skeleton.dart';
 import 'package:uniflow/feature/home/data/model/home_course_mapper.dart';
+import 'package:uniflow/feature/home/data/model/learning_progress.dart';
 import 'package:uniflow/feature/home/data/model/models.dart';
-import 'package:uniflow/feature/home/data/remote/mock_data.dart';
+import 'package:uniflow/feature/home/presentation/manager/learning_progress_cubit.dart';
+import 'package:uniflow/feature/Video/presentation/pages/video_playing_page.dart';
 import 'package:uniflow/feature/specialization/data/models/specialization_model_response.dart';
 import 'package:uniflow/feature/specialization/data/source/remote/specialization_remote_data_source.dart';
 import 'package:uniflow/feature/specialization/presentation/manager/cubit/specialization_cubit.dart';
 import 'package:uniflow/feature/specialization/presentation/manager/cubit/specialization_state.dart';
+import 'package:uniflow/feature/home/presentation/widget/common/app_card.dart';
 import 'package:uniflow/feature/home/presentation/widget/common/section_header.dart';
 import 'package:uniflow/feature/home/presentation/widget/home/announcement_card.dart';
 import 'package:uniflow/feature/home/presentation/widget/home/category_list.dart';
@@ -63,6 +67,7 @@ class HomeScreen extends StatelessWidget {
             remoteDataSource: di<SpecializationRemoteDataSource>(),
           )..getSpecializations(),
         ),
+        BlocProvider.value(value: di<LearningProgressCubit>()),
       ],
       child: const _HomeView(),
     );
@@ -96,18 +101,7 @@ class _HomeViewState extends State<_HomeView> {
               avatarUrl: 'https://i.pravatar.cc/150?img=5',
             ),
             _gap,
-            const Padding(
-              padding: _pad,
-              child: SectionHeader(
-                title: 'Continue Learning',
-                actionLabel: 'Resume',
-              ),
-            ),
-            _smallGap,
-            const Padding(
-              padding: _pad,
-              child: ContinueLearningCard(course: MockData.activeCourse),
-            ),
+            const _ContinueLearningSection(),
             _gap,
             Padding(
               padding: _pad,
@@ -608,6 +602,74 @@ class _HomeCoursesSection extends StatelessWidget {
               ),
             ),
         };
+      },
+    );
+  }
+}
+
+class _ContinueLearningSection extends StatelessWidget {
+  const _ContinueLearningSection();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<LearningProgressCubit, LearningProgress?>(
+      builder: (context, progress) {
+        void resume() {
+          if (progress == null || progress.videoUrl.trim().isEmpty) return;
+          final start = progress.fraction >= 0.95
+              ? Duration.zero
+              : Duration(milliseconds: progress.positionMs);
+          context.push(
+            AppRoutes.videoPlayer,
+            extra: VideoPlayArgs(
+              title: progress.videoTitle,
+              url: progress.videoUrl,
+              subtitle: progress.courseTitle,
+              startAt: start,
+              progress: progress,
+            ),
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: _HomeViewState._pad,
+              child: SectionHeader(
+                title: 'Continue Learning',
+                actionLabel: progress == null ? null : 'Resume',
+                onActionTap: progress == null ? null : resume,
+              ),
+            ),
+            _HomeViewState._smallGap,
+            Padding(
+              padding: _HomeViewState._pad,
+              child: progress == null
+                  ? AppCard(
+                      onTap: () => context.push(AppRoutes.courses),
+                      child: Text(
+                        'Start a lesson to continue from here',
+                        style: AppTextStyles.body,
+                      ),
+                    )
+                  : ContinueLearningCard(
+                      course: ActiveCourse(
+                        title: progress.videoTitle,
+                        college: progress.courseTitle,
+                        instructor: progress.chapterTitle,
+                        imageUrl: progress.imageUrl,
+                        watchedVideos: progress.videoIndex + 1,
+                        totalVideos: progress.totalVideos < 1
+                            ? 1
+                            : progress.totalVideos,
+                        progressFraction: progress.fraction,
+                      ),
+                      onTap: resume,
+                    ),
+            ),
+          ],
+        );
       },
     );
   }

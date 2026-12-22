@@ -6,6 +6,7 @@ class HiveBoxes {
 
   static const plannerData = 'planner_data';
   static const plannerAi = 'planner_ai';
+  static const learningProgress = 'learning_progress';
   static const entry = 'data';
 
   static Future<void> open() async {
@@ -15,6 +16,9 @@ class HiveBoxes {
     }
     if (!Hive.isBoxOpen(plannerAi)) {
       await Hive.openBox<String>(plannerAi);
+    }
+    if (!Hive.isBoxOpen(learningProgress)) {
+      await Hive.openBox<String>(learningProgress);
     }
   }
 }

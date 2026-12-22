@@ -1,10 +1,11 @@
+import 'package:uniflow/core/network/base_url.dart';
 import 'package:uniflow/feature/courses/data/models/course_model.dart';
 import 'package:uniflow/feature/home/data/model/models.dart';
 
 extension HomeCourseMapper on CourseModel {
   /// يحول كورس الـ API لموديل بطاقة الـ Home.
   Course toHomeCourse() {
-    final image = imageUrl?.trim() ?? '';
+    final image = BaseUrl.resolveMediaUrl(imageUrl);
     final category = specialization?.name.trim().isNotEmpty == true
         ? specialization!.name.trim().toUpperCase()
         : (type?.trim().isNotEmpty == true

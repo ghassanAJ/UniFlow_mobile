@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
+import 'package:uniflow/core/app/manager/app_cubit.dart';
+import 'package:uniflow/core/design/app_skeleton.dart';
 import 'package:uniflow/core/design/design_system.dart';
 import 'package:uniflow/core/di/service_locator.dart';
+import 'package:uniflow/core/network/base_url.dart';
 import 'package:uniflow/core/router/app_routes.dart';
 import 'package:uniflow/feature/courses/data/models/course_model.dart';
 import 'package:uniflow/feature/courses/data/source/remote/courses_remote_data_source.dart';
@@ -12,7 +15,12 @@ import 'package:uniflow/feature/courses/presentation/manager/state/course_detail
 import 'package:uniflow/feature/courses/presentation/widget/course_about_tab.dart';
 import 'package:uniflow/feature/courses/presentation/widget/course_details_header.dart';
 import 'package:uniflow/feature/courses/presentation/widget/course_details_tabs.dart';
+import 'package:uniflow/feature/courses/data/models/course_review_response.dart';
+import 'package:uniflow/feature/courses/data/source/remote/review_remote_data_source.dart';
+import 'package:uniflow/feature/courses/presentation/manager/cubit/review_cubit.dart';
+import 'package:uniflow/feature/courses/presentation/manager/cubit/review_state.dart';
 import 'package:uniflow/feature/courses/presentation/widget/course_reviews_tab.dart';
+import 'package:uniflow/feature/courses/presentation/widget/write_review_sheet.dart';
 import 'package:uniflow/feature/courses/presentation/widget/courses_list_skeleton.dart';
 import 'package:uniflow/feature/program/presentation/widget/add_course_to_program_sheet.dart';
 
@@ -23,9 +31,18 @@ class CourseDatailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => CourseDetailsCubit(di<CoursesRemoteDataSource>())
-        ..getCourseById(courseId),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) => CourseDetailsCubit(di<CoursesRemoteDataSource>())
+            ..getCourseById(courseId),
+        ),
+        BlocProvider(
+          create: (_) => ReviewCubit(
+            remoteDataSource: di<ReviewRemoteDataSource>(),
+          )..getReviews(courseId),
+        ),
+      ],
       child: _CourseDetailView(courseId: courseId),
     );
   }
@@ -35,25 +52,6 @@ class _CourseDetailView extends StatelessWidget {
   const _CourseDetailView({required this.courseId});
 
   final int courseId;
-
-  static const _reviews = [
-    CourseReview(
-      author: 'Sara Ahmed',
-      role: 'Product Designer',
-      comment:
-          'Clear lessons and strong practical examples. The design system module alone was worth it.',
-      rating: 5,
-      dateLabel: '2 weeks ago',
-    ),
-    CourseReview(
-      author: 'Omar Khaled',
-      role: 'CS Student',
-      comment:
-          'Great for beginners. I wish there were more Figma exercises, but the flow is easy to follow.',
-      rating: 4,
-      dateLabel: '1 month ago',
-    ),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -79,7 +77,7 @@ class _CourseDetailView extends StatelessWidget {
           CourseDetailsStatus.success => _CourseDetailBody(
               course: state.course!,
               chapters: state.course!.chapters,
-              reviews: _reviews,
+              courseId: courseId,
             ),
         };
       },
@@ -91,12 +89,12 @@ class _CourseDetailBody extends StatefulWidget {
   const _CourseDetailBody({
     required this.course,
     required this.chapters,
-    required this.reviews,
+    required this.courseId,
   });
 
   final CourseModel course;
   final List<CourseChapterModel> chapters;
-  final List<CourseReview> reviews;
+  final int courseId;
 
   @override
   State<_CourseDetailBody> createState() => _CourseDetailBodyState();
@@ -109,14 +107,14 @@ class _CourseDetailBodyState extends State<_CourseDetailBody> {
   Widget build(BuildContext context) {
     final course = widget.course;
     final chapters = widget.chapters;
-    final reviews = widget.reviews;
     final colors = context.ds.colors;
     final pagePad = context.pagePadding;
     final teacher = course.teacher;
     final spec = course.specialization;
     final college = spec?.college;
-    final image = (course.imageUrl?.trim().isNotEmpty ?? false)
-        ? course.imageUrl!
+    final resolvedImage = BaseUrl.resolveMediaUrl(course.imageUrl);
+    final image = resolvedImage.isNotEmpty
+        ? resolvedImage
         : 'https://placehold.co/900x600?text=Course';
     final teacherName = teacher?.name.trim().isNotEmpty == true
         ? teacher!.name.trim()
@@ -250,18 +248,9 @@ class _CourseDetailBodyState extends State<_CourseDetailBody> {
                 ],
               ),
             if (_tabIndex == 2)
-              CourseReviewsTab(
-                averageRating: course.averageRating ?? 0,
-                totalReviews: reviews.length,
-                ratingDistribution: const {
-                  5: 1,
-                  4: 1,
-                  3: 0,
-                  2: 0,
-                  1: 0,
-                },
-                reviews: reviews,
-                onWriteReview: () {},
+              _CourseReviewsSection(
+                courseId: widget.courseId,
+                fallbackAverage: course.averageRating ?? 0,
               ),
           ],
         ),
@@ -358,6 +347,103 @@ class _ChapterTile extends StatelessWidget {
       ),
     );
   }
+}
+
+class _CourseReviewsSection extends StatelessWidget {
+  const _CourseReviewsSection({
+    required this.courseId,
+    required this.fallbackAverage,
+  });
+
+  final int courseId;
+  final double fallbackAverage;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<ReviewCubit, ReviewState>(
+      builder: (context, state) {
+        return state.maybeWhen(
+          initial: () => const _ReviewsSkeleton(),
+          loading: () => const _ReviewsSkeleton(),
+          error: (message) => _ErrorView(
+            message: message,
+            onRetry: () => context.read<ReviewCubit>().getReviews(courseId),
+          ),
+          success: (data) {
+            final userName = context.read<AppCubit>().state.user?.name.trim();
+            final mine = _ownReview(data.reviews, userName);
+            final distribution = <int, int>{for (var star = 1; star <= 5; star++) star: 0};
+            for (final review in data.reviews) {
+              if (review.rating >= 1 && review.rating <= 5) {
+                distribution[review.rating] = (distribution[review.rating] ?? 0) + 1;
+              }
+            }
+            return CourseReviewsTab(
+              averageRating: data.averageRating ?? fallbackAverage,
+              totalReviews: data.reviewsCount,
+              ratingDistribution: distribution,
+              reviews: [
+                for (final review in data.reviews)
+                  CourseReview(
+                    author: review.studentName?.trim().isNotEmpty == true
+                        ? review.studentName!.trim()
+                        : 'Student',
+                    comment: review.message,
+                    rating: review.rating.toDouble(),
+                    dateLabel: _reviewDate(review.publishedAt),
+                  ),
+              ],
+              onWriteReview: () => showWriteReviewSheet(
+                context,
+                courseId: courseId,
+                existing: mine,
+              ),
+            );
+          },
+          orElse: () => const _ReviewsSkeleton(),
+        );
+      },
+    );
+  }
+}
+
+class _ReviewsSkeleton extends StatelessWidget {
+  const _ReviewsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const AppSkeletonizer(
+      child: CourseReviewsTab(
+        averageRating: 4,
+        totalReviews: 2,
+        reviews: [
+          CourseReview(
+            author: 'Student name',
+            comment: 'A useful review about this course.',
+            rating: 5,
+            dateLabel: 'Today',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+CourseReviewResponse? _ownReview(List<CourseReviewResponse> reviews, String? name) {
+  final normalized = name?.trim().toLowerCase() ?? '';
+  if (normalized.isEmpty) return null;
+  for (final review in reviews) {
+    if ((review.studentName ?? '').trim().toLowerCase() == normalized) {
+      return review;
+    }
+  }
+  return null;
+}
+
+String _reviewDate(String? iso) {
+  final parsed = DateTime.tryParse(iso ?? '');
+  if (parsed == null) return '';
+  return '${parsed.day}/${parsed.month}/${parsed.year}';
 }
 
 class _ErrorView extends StatelessWidget {
